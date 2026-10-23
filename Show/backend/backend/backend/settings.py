@@ -11,15 +11,7 @@ SECRET_KEY = 'django-insecure-8ii4=z=4)#)s6)&wnx)7u4ix6gscyp-e)ocp_2qu$7$-&7s^%c
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '0.0.0.0',
-    '7z6hftkf-8000.uks1.devtunnels.ms',  # ← DevTunnel backend
-    '7z6hftkf-3000.uks1.devtunnels.ms', 
-    '7z6hftkf-5174.uks1.devtunnels.ms',# ← DevTunnel frontend
-      
-]
+ALLOWED_HOSTS = ['*']
 
 # Application definition
 INSTALLED_APPS = [
@@ -68,13 +60,12 @@ TEMPLATES = [
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
-        
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.AllowAny',
     ],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 10,
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardPagination',
+    'PAGE_SIZE': 12,
 }
 
 

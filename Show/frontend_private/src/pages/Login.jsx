@@ -104,7 +104,7 @@ const Login = () => {
                 Connexion
               </Typography>
               <Typography variant="body2" className="text-gray-400 mt-1.5">
-                Connectez-vous à votre espace Madame Tibetia
+                Connectez-vous à votre espace Monsieur Toure
               </Typography>
             </Box>
 
@@ -126,7 +126,7 @@ const Login = () => {
                   fullWidth
                   required
                   autoFocus
-                  label="Nom d'utilisateur ou Email"
+                  label="Enter le nom d'utilisateur ou l'email"
                   variant="outlined"
                   value={username}
                   onChange={(e) => {

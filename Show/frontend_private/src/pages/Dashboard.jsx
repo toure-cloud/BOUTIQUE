@@ -1,73 +1,477 @@
 import { logger } from '../lib/logger';
 import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { adminService } from "../services/adminService";
 import {
-  Grid, Typography, Box, Card, CardContent, Button, alpha,
-  Avatar, Chip, Skeleton, Stack, Divider, Tooltip, IconButton,
-  Fade, Zoom,
+  Box, Typography, Card, CardContent, Button, alpha, Avatar, Chip,
+  Skeleton, Stack, Divider, Tooltip, IconButton, Grow, List,
+  ListItemButton, ListItemIcon, ListItemText, Badge, keyframes,
 } from "@mui/material";
 import {
-  Event, ExitToApp, Storefront, Spa, VideoLibrary,
-  ReceiptLong, Refresh, Visibility, PersonAdd, ArrowForward,
-  CalendarToday, Email, Phone, Dashboard as DashboardIcon,
+  Event, ExitToApp, Storefront, Spa, VideoLibrary, ReceiptLong,
+  Refresh, Visibility, PersonAdd, ArrowForward, CalendarToday, Email,
+  Dashboard as DashboardIcon, AccessTime, Menu as MenuIcon,
+  ChevronLeft, Notifications, TrendingUp,
 } from "@mui/icons-material";
 
-const T = {
-  primary: "#0F172A",
-  secondary: "#334155",
-  muted: "#64748B",
-  border: "#E2E8F0",
+/* ═══════════════════════════════════════════════════════════════
+   PALETTE — élégante & sophistiquée
+═══════════════════════════════════════════════════════════════ */
+const C = {
+  sideBg: "#0F172A",
+  sideText: "#94A3B8",
+  sideActive: "#818CF8",
+  sideHover: "rgba(129, 140, 248, 0.08)",
+  bg: "#F8FAFC",
   surface: "#FFFFFF",
-  background: "#F8FAFC",
-  accent: "#4F46E5",
-  accentSoft: "#EEF2FF",
+  surfaceAlt: "#F1F5F9",
+  text: "#0F172A",
+  textSec: "#475569",
+  muted: "#64748B",
+  subtle: "#94A3B8",
+  border: "#E2E8F0",
+  borderLight: "#F1F5F9",
+  shadow: "0 1px 3px rgba(15,23,42,0.05), 0 1px 2px rgba(15,23,42,0.04)",
+  shadowMd: "0 4px 12px rgba(15,23,42,0.07)",
+  shadowLg: "0 12px 28px rgba(15,23,42,0.1)",
+  indigo: "#6366F1",
+  indigoSoft: "#EEF2FF",
+  pink: "#EC4899",
+  amber: "#F59E0B",
+  violet: "#8B5CF6",
+  blue: "#3B82F6",
+  emerald: "#10B981",
+  rose: "#F43F5E",
   success: "#059669",
   warning: "#D97706",
   danger: "#DC2626",
-  shadow: "0 4px 24px -4px rgba(15, 23, 42, 0.08)",
-  shadowHover: "0 20px 40px -12px rgba(15, 23, 42, 0.15)",
 };
 
-// ─── CARTE DE MODULE PREMIUM ────────────────────────────────
-const ActionCard = ({ title, description, icon, color, onClick, delay = 0 }) => (
-  <Zoom in timeout={400 + delay}>
+const SIDEBAR_W = 260;
+const SIDEBAR_COLLAPSED = 72;
+
+/* ═══════════════════════════════════════════════════════════════
+   ANIMATIONS
+═══════════════════════════════════════════════════════════════ */
+const fadeSlideUp = keyframes`
+  from { opacity: 0; transform: translateY(18px); }
+  to   { opacity: 1; transform: translateY(0); }
+`;
+
+const fadeSlideRight = keyframes`
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+`;
+
+const pulseGlow = keyframes`
+  0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.3); }
+  50%      { box-shadow: 0 0 0 6px rgba(99, 102, 241, 0); }
+`;
+
+const shimmer = keyframes`
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+`;
+
+/* ═══════════════════════════════════════════════════════════════
+   NAV ITEMS
+═══════════════════════════════════════════════════════════════ */
+const NAV = [
+  { label: "Dashboard", icon: <DashboardIcon />, path: "/admin", exact: true },
+  { label: "Relooking", icon: <Spa />, path: "/admin/inscriptions-relooking", color: C.pink },
+  { label: "Commandes", icon: <ReceiptLong />, path: "/admin/commandes", color: C.amber },
+  { label: "Produits", icon: <Storefront />, path: "/admin/produits", color: C.violet },
+  { label: "Événements", icon: <Event />, path: "/admin/evenements", color: C.blue },
+  { label: "Formations", icon: <VideoLibrary />, path: "/admin/formations", color: C.emerald },
+];
+
+/* ═══════════════════════════════════════════════════════════════
+   SIDEBAR
+═══════════════════════════════════════════════════════════════ */
+const Sidebar = ({ open, navigate, location, user, onLogout }) => {
+  const isActive = (item) => {
+    if (item.exact) return location.pathname === item.path || location.pathname === "/admin/";
+    return location.pathname.startsWith(item.path);
+  };
+
+  return (
+    <Box
+      sx={{
+        position: "fixed",
+        top: 0,
+        left: 0,
+        bottom: 0,
+        width: open ? SIDEBAR_W : SIDEBAR_COLLAPSED,
+        bgcolor: C.sideBg,
+        display: "flex",
+        flexDirection: "column",
+        zIndex: 1200,
+        transition: "width 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+        overflow: "hidden",
+        borderRight: "1px solid rgba(255,255,255,0.06)",
+      }}
+    >
+      {/* Logo */}
+      <Box
+        sx={{
+          height: 64,
+          display: "flex",
+          alignItems: "center",
+          px: open ? 2.5 : 0,
+          justifyContent: open ? "flex-start" : "center",
+          gap: 1.5,
+          borderBottom: "1px solid rgba(255,255,255,0.06)",
+          flexShrink: 0,
+        }}
+      >
+        <Box
+          sx={{
+            width: 36,
+            height: 36,
+            borderRadius: 2,
+            background: `linear-gradient(135deg, ${C.indigo}, ${C.violet})`,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexShrink: 0,
+            animation: `${pulseGlow} 3s ease-in-out infinite`,
+          }}
+        >
+          <Spa sx={{ fontSize: 18, color: "#fff" }} />
+        </Box>
+        {open && (
+          <Typography
+            sx={{
+              color: "#fff",
+              fontWeight: 700,
+              fontSize: "1.05rem",
+              letterSpacing: "-0.02em",
+              whiteSpace: "nowrap",
+              animation: `${fadeSlideRight} 0.3s ease`,
+            }}
+          >
+            Admin Panel
+          </Typography>
+        )}
+      </Box>
+
+      {/* Nav */}
+      <Box sx={{ flex: 1, py: 2, overflowY: "auto", overflowX: "hidden" }}>
+        {open && (
+          <Typography
+            sx={{
+              px: 2.5,
+              mb: 1,
+              fontSize: "0.65rem",
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+              textTransform: "uppercase",
+              color: "rgba(148,163,184,0.5)",
+            }}
+          >
+            Navigation
+          </Typography>
+        )}
+        <List disablePadding sx={{ px: 1.25 }}>
+          {NAV.map((item, i) => {
+            const active = isActive(item);
+            return (
+              <ListItemButton
+                key={item.path}
+                onClick={() => navigate(item.path)}
+                sx={{
+                  borderRadius: 2,
+                  mb: 0.4,
+                  py: 1.15,
+                  px: open ? 1.5 : 1.25,
+                  justifyContent: open ? "flex-start" : "center",
+                  minHeight: 44,
+                  bgcolor: active ? "rgba(129,140,248,0.12)" : "transparent",
+                  color: active ? C.sideActive : C.sideText,
+                  transition: "all 0.2s ease",
+                  animation: `${fadeSlideRight} 0.35s ease ${i * 0.04}s both`,
+                  "&:hover": {
+                    bgcolor: active ? "rgba(129,140,248,0.16)" : C.sideHover,
+                    color: active ? C.sideActive : "#E2E8F0",
+                  },
+                  position: "relative",
+                  ...(active && {
+                    "&::before": {
+                      content: '""',
+                      position: "absolute",
+                      left: 0,
+                      top: "20%",
+                      bottom: "20%",
+                      width: 3,
+                      borderRadius: "0 4px 4px 0",
+                      bgcolor: C.sideActive,
+                    },
+                  }),
+                }}
+              >
+                <ListItemIcon
+                  sx={{
+                    minWidth: open ? 36 : 0,
+                    color: "inherit",
+                    justifyContent: "center",
+                  }}
+                >
+                  {React.cloneElement(item.icon, { sx: { fontSize: 20 } })}
+                </ListItemIcon>
+                {open && (
+                  <ListItemText
+                    primary={item.label}
+                    primaryTypographyProps={{
+                      fontSize: "0.875rem",
+                      fontWeight: active ? 600 : 500,
+                      letterSpacing: "-0.01em",
+                    }}
+                  />
+                )}
+              </ListItemButton>
+            );
+          })}
+        </List>
+      </Box>
+
+      {/* User footer */}
+      <Box
+        sx={{
+          borderTop: "1px solid rgba(255,255,255,0.06)",
+          p: open ? 2 : 1.5,
+          display: "flex",
+          alignItems: "center",
+          gap: 1.25,
+          justifyContent: open ? "flex-start" : "center",
+          flexShrink: 0,
+        }}
+      >
+        <Avatar
+          sx={{
+            width: 34,
+            height: 34,
+            bgcolor: C.indigo,
+            fontSize: "0.8rem",
+            fontWeight: 700,
+            flexShrink: 0,
+          }}
+        >
+          {(user?.first_name?.[0] || user?.username?.[0] || "A").toUpperCase()}
+        </Avatar>
+        {open && (
+          <Box sx={{ flex: 1, minWidth: 0, animation: `${fadeSlideRight} 0.3s ease` }}>
+            <Typography
+              sx={{
+                color: "#E2E8F0",
+                fontSize: "0.8rem",
+                fontWeight: 600,
+                whiteSpace: "nowrap",
+                overflow: "hidden",
+                textOverflow: "ellipsis",
+              }}
+            >
+              {user?.first_name || user?.username || "Admin"}
+            </Typography>
+            <Typography sx={{ color: C.sideText, fontSize: "0.7rem" }}>
+              Administrateur
+            </Typography>
+          </Box>
+        )}
+        {open && (
+          <Tooltip title="Déconnexion" arrow>
+            <IconButton
+              size="small"
+              onClick={onLogout}
+              sx={{
+                color: C.sideText,
+                "&:hover": { color: C.rose, bgcolor: "rgba(244,63,94,0.1)" },
+              }}
+            >
+              <ExitToApp sx={{ fontSize: 18 }} />
+            </IconButton>
+          </Tooltip>
+        )}
+      </Box>
+    </Box>
+  );
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   TOP BAR
+═══════════════════════════════════════════════════════════════ */
+const TopBar = ({ open, onToggle, currentTime, onRefresh }) => {
+  const greeting = () => {
+    const h = currentTime.getHours();
+    if (h < 12) return "Bonjour";
+    if (h < 18) return "Bon après-midi";
+    return "Bonsoir";
+  };
+
+  return (
+    <Box
+      sx={{
+        height: 64,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        px: { xs: 2, md: 3.5 },
+        bgcolor: C.surface,
+        borderBottom: `1px solid ${C.border}`,
+        position: "sticky",
+        top: 0,
+        zIndex: 100,
+        boxShadow: "0 1px 3px rgba(15,23,42,0.03)",
+      }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+        <IconButton
+          onClick={onToggle}
+          size="small"
+          sx={{
+            color: C.textSec,
+            bgcolor: C.surfaceAlt,
+            borderRadius: 2,
+            width: 36,
+            height: 36,
+            "&:hover": { bgcolor: C.border },
+          }}
+        >
+          {open ? <ChevronLeft sx={{ fontSize: 20 }} /> : <MenuIcon sx={{ fontSize: 20 }} />}
+        </IconButton>
+        <Box>
+          <Typography
+            sx={{
+              fontWeight: 700,
+              fontSize: "1.05rem",
+              color: C.text,
+              letterSpacing: "-0.02em",
+              lineHeight: 1.2,
+            }}
+          >
+            {greeting()} 👋
+          </Typography>
+          <Typography
+            sx={{
+              color: C.muted,
+              fontSize: "0.75rem",
+              textTransform: "capitalize",
+              display: { xs: "none", sm: "block" },
+            }}
+          >
+            {currentTime.toLocaleDateString("fr-FR", {
+              weekday: "long",
+              day: "numeric",
+              month: "long",
+              year: "numeric",
+            })}
+          </Typography>
+        </Box>
+      </Box>
+
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+        <Box
+          sx={{
+            display: { xs: "none", md: "flex" },
+            alignItems: "center",
+            gap: 0.5,
+            color: C.subtle,
+            bgcolor: C.surfaceAlt,
+            borderRadius: 2,
+            px: 1.5,
+            py: 0.6,
+            mr: 0.5,
+          }}
+        >
+          <AccessTime sx={{ fontSize: 14 }} />
+          <Typography sx={{ fontSize: "0.8rem", fontWeight: 500 }}>
+            {currentTime.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+          </Typography>
+        </Box>
+
+        <Tooltip title="Actualiser" arrow>
+          <IconButton
+            onClick={onRefresh}
+            size="small"
+            sx={{
+              color: C.textSec,
+              bgcolor: C.surfaceAlt,
+              borderRadius: 2,
+              width: 36,
+              height: 36,
+              transition: "all 0.2s",
+              "&:hover": { bgcolor: C.indigoSoft, color: C.indigo, transform: "rotate(90deg)" },
+            }}
+          >
+            <Refresh sx={{ fontSize: 18 }} />
+          </IconButton>
+        </Tooltip>
+
+        <Tooltip title="Notifications" arrow>
+          <IconButton
+            size="small"
+            sx={{
+              color: C.textSec,
+              bgcolor: C.surfaceAlt,
+              borderRadius: 2,
+              width: 36,
+              height: 36,
+              "&:hover": { bgcolor: C.indigoSoft, color: C.indigo },
+            }}
+          >
+            <Badge
+              variant="dot"
+              sx={{ "& .MuiBadge-badge": { bgcolor: C.rose, top: 2, right: 2 } }}
+            >
+              <Notifications sx={{ fontSize: 18 }} />
+            </Badge>
+          </IconButton>
+        </Tooltip>
+      </Box>
+    </Box>
+  );
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   MODULE CARD
+═══════════════════════════════════════════════════════════════ */
+const ModuleCard = ({ title, description, icon, color, onClick, delay = 0 }) => (
+  <Grow in timeout={400 + delay}>
     <Card
       elevation={0}
       onClick={onClick}
       sx={{
         height: "100%",
-        borderRadius: 4,
-        border: `1px solid ${T.border}`,
-        bgcolor: T.surface,
+        borderRadius: 3.5,
+        border: `1px solid ${C.border}`,
+        bgcolor: C.surface,
         cursor: "pointer",
         position: "relative",
         overflow: "hidden",
-        transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
-        "&::before": {
+        boxShadow: C.shadow,
+        transition: "all 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+        "&::after": {
           content: '""',
           position: "absolute",
-          top: 0,
+          bottom: 0,
           left: 0,
           right: 0,
           height: 3,
-          background: `linear-gradient(90deg, ${color}, ${alpha(color, 0.4)})`,
-          opacity: 0,
-          transition: "opacity 0.3s ease",
+          background: `linear-gradient(90deg, ${color}, ${alpha(color, 0.3)})`,
+          transform: "scaleX(0)",
+          transformOrigin: "left",
+          transition: "transform 0.3s ease",
         },
         "&:hover": {
-          transform: "translateY(-8px)",
-          boxShadow: T.shadowHover,
-          borderColor: alpha(color, 0.4),
-          "&::before": { opacity: 1 },
-          "& .action-icon": {
-            bgcolor: color,
-            color: "#fff",
-            transform: "scale(1.1) rotate(-4deg)",
-            boxShadow: `0 8px 20px ${alpha(color, 0.35)}`,
+          transform: "translateY(-6px)",
+          boxShadow: C.shadowLg,
+          borderColor: alpha(color, 0.3),
+          "&::after": { transform: "scaleX(1)" },
+          "& .mod-icon": {
+            transform: "scale(1.08)",
+            boxShadow: `0 8px 20px ${alpha(color, 0.3)}`,
           },
-          "& .action-arrow": {
+          "& .mod-arrow": {
             opacity: 1,
             transform: "translateX(0)",
           },
@@ -76,28 +480,27 @@ const ActionCard = ({ title, description, icon, color, onClick, delay = 0 }) => 
     >
       <CardContent
         sx={{
-          p: { xs: 3, md: 3.5 },
+          p: 2.75,
           height: "100%",
           display: "flex",
           flexDirection: "column",
-          alignItems: "flex-start",
-          minHeight: { xs: 170, md: 200 },
-          "&:last-child": { pb: { xs: 3, md: 3.5 } },
+          "&:last-child": { pb: 2.75 },
         }}
       >
         <Box
-          className="action-icon"
+          className="mod-icon"
           sx={{
-            width: 56,
-            height: 56,
+            width: 48,
+            height: 48,
             borderRadius: 2.5,
+            background: `linear-gradient(135deg, ${color}, ${alpha(color, 0.7)})`,
+            color: "#fff",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            bgcolor: alpha(color, 0.1),
-            color: color,
-            mb: 2.5,
-            transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+            mb: 2,
+            transition: "all 0.3s ease",
+            boxShadow: `0 4px 12px ${alpha(color, 0.25)}`,
           }}
         >
           {icon}
@@ -106,10 +509,10 @@ const ActionCard = ({ title, description, icon, color, onClick, delay = 0 }) => 
         <Typography
           sx={{
             fontWeight: 700,
-            color: T.primary,
-            fontSize: "1.05rem",
-            mb: 0.8,
-            letterSpacing: -0.3,
+            color: C.text,
+            fontSize: "0.95rem",
+            letterSpacing: "-0.02em",
+            mb: 0.6,
           }}
         >
           {title}
@@ -117,319 +520,330 @@ const ActionCard = ({ title, description, icon, color, onClick, delay = 0 }) => 
 
         <Typography
           sx={{
-            color: T.muted,
-            fontSize: "0.85rem",
+            color: C.muted,
+            fontSize: "0.8rem",
             lineHeight: 1.55,
             flexGrow: 1,
+            mb: 1.5,
           }}
         >
           {description}
         </Typography>
 
         <Box
-          className="action-arrow"
+          className="mod-arrow"
           sx={{
-            mt: 2,
             display: "flex",
             alignItems: "center",
-            gap: 0.5,
+            gap: 0.4,
             color: color,
-            fontSize: "0.8rem",
+            fontSize: "0.75rem",
             fontWeight: 600,
             opacity: 0,
-            transform: "translateX(-8px)",
-            transition: "all 0.3s ease",
+            transform: "translateX(-6px)",
+            transition: "all 0.25s ease",
           }}
         >
-          Accéder <ArrowForward sx={{ fontSize: 16 }} />
+          Accéder <ArrowForward sx={{ fontSize: 14 }} />
         </Box>
       </CardContent>
     </Card>
-  </Zoom>
+  </Grow>
 );
 
-// ─── STATUT CHIP ────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   STATUS CHIP
+═══════════════════════════════════════════════════════════════ */
 const getStatutConfig = (statut) => {
-  const configs = {
-    EN_ATTENTE: { label: "En attente", color: T.warning, bgcolor: alpha(T.warning, 0.12) },
-    PAYEE: { label: "Payée", color: T.success, bgcolor: alpha(T.success, 0.12) },
-    INSCRIT: { label: "Inscrit", color: T.success, bgcolor: alpha(T.success, 0.12) },
-    PRESENT: { label: "Présent", color: T.success, bgcolor: alpha(T.success, 0.12) },
-    ABSENT: { label: "Absent", color: T.danger, bgcolor: alpha(T.danger, 0.12) },
-    ANNULEE: { label: "Annulée", color: T.danger, bgcolor: alpha(T.danger, 0.12) },
-    REMBOURSEE: { label: "Remboursée", color: T.accent, bgcolor: alpha(T.accent, 0.12) },
+  const map = {
+    EN_ATTENTE: { label: "En attente", color: C.warning, bg: alpha(C.warning, 0.1) },
+    PAYEE: { label: "Payée", color: C.success, bg: alpha(C.success, 0.1) },
+    INSCRIT: { label: "Inscrit", color: C.success, bg: alpha(C.success, 0.1) },
+    PRESENT: { label: "Présent", color: C.success, bg: alpha(C.success, 0.1) },
+    ABSENT: { label: "Absent", color: C.danger, bg: alpha(C.danger, 0.1) },
+    ANNULEE: { label: "Annulée", color: C.danger, bg: alpha(C.danger, 0.1) },
+    REMBOURSEE: { label: "Remboursée", color: C.indigo, bg: alpha(C.indigo, 0.1) },
   };
-  return configs[statut] || { label: statut, color: T.muted, bgcolor: alpha(T.muted, 0.12) };
+  return map[statut] || { label: statut, color: C.muted, bg: alpha(C.muted, 0.1) };
 };
 
-// ─── SECTION INSCRIPTIONS ───────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   INSCRIPTIONS SECTION
+═══════════════════════════════════════════════════════════════ */
 const InscriptionsSection = ({
-  title,
-  icon,
-  iconColor,
-  loading,
-  data,
-  onViewAll,
-  onViewItem,
-  type,
+  title, icon, iconColor, loading, data, onViewAll, onViewItem, type, delay = 0,
 }) => {
   const list = Array.isArray(data) ? data : (data?.results ?? []);
 
   return (
-    <Fade in timeout={600}>
-      <Box>
-        {/* En-tête de section */}
-        <Box
+    <Box sx={{ animation: `${fadeSlideUp} 0.5s ease ${delay}ms both` }}>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          mb: 1.75,
+          gap: 1.5,
+        }}
+      >
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+          <Box
+            sx={{
+              width: 36,
+              height: 36,
+              borderRadius: 2,
+              background: `linear-gradient(135deg, ${iconColor}, ${alpha(iconColor, 0.7)})`,
+              color: "#fff",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              boxShadow: `0 3px 10px ${alpha(iconColor, 0.3)}`,
+            }}
+          >
+            {icon}
+          </Box>
+          <Box>
+            <Typography
+              sx={{
+                fontWeight: 700,
+                color: C.text,
+                fontSize: "0.95rem",
+                letterSpacing: "-0.01em",
+                lineHeight: 1.25,
+              }}
+            >
+              {title}
+            </Typography>
+            {!loading && (
+              <Typography sx={{ color: C.subtle, fontSize: "0.72rem", mt: 0.1 }}>
+                {list.length} récente{list.length > 1 ? "s" : ""}
+              </Typography>
+            )}
+          </Box>
+        </Box>
+
+        <Button
+          size="small"
+          endIcon={<ArrowForward sx={{ fontSize: 14 }} />}
+          onClick={onViewAll}
           sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 2,
-            flexWrap: "wrap",
-            gap: 1.5,
+            textTransform: "none",
+            color: C.indigo,
+            fontWeight: 600,
+            fontSize: "0.8rem",
+            borderRadius: 2,
+            px: 1.25,
+            "&:hover": { bgcolor: alpha(C.indigo, 0.06) },
           }}
         >
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
+          Voir tout
+        </Button>
+      </Box>
+
+      <Card
+        elevation={0}
+        sx={{
+          borderRadius: 3.5,
+          border: `1px solid ${C.border}`,
+          bgcolor: C.surface,
+          overflow: "hidden",
+          boxShadow: C.shadow,
+        }}
+      >
+        {loading ? (
+          <Box sx={{ p: 2.5 }}>
+            {[1, 2, 3].map((i) => (
+              <Skeleton
+                key={i}
+                variant="rounded"
+                height={68}
+                sx={{
+                  mb: 1.5,
+                  borderRadius: 2,
+                  background: `linear-gradient(90deg, ${C.borderLight} 25%, ${C.border} 50%, ${C.borderLight} 75%)`,
+                  backgroundSize: "200% 100%",
+                  animation: `${shimmer} 1.5s ease infinite`,
+                }}
+              />
+            ))}
+          </Box>
+        ) : list.length === 0 ? (
+          <Box sx={{ py: 6.5, px: 3, textAlign: "center" }}>
             <Box
               sx={{
-                width: 38,
-                height: 38,
-                borderRadius: 2.2,
-                bgcolor: alpha(iconColor, 0.12),
-                color: iconColor,
+                width: 56,
+                height: 56,
+                borderRadius: "50%",
+                bgcolor: C.surfaceAlt,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
+                mx: "auto",
+                mb: 1.75,
               }}
             >
-              {icon}
+              <PersonAdd sx={{ fontSize: 24, color: C.subtle }} />
             </Box>
-            <Box>
-              <Typography sx={{ fontWeight: 700, color: T.primary, fontSize: "1.05rem", lineHeight: 1.2 }}>
-                {title}
-              </Typography>
-              {!loading && (
-                <Typography sx={{ color: T.muted, fontSize: "0.78rem", mt: 0.2 }}>
-                  {list.length} récente{list.length > 1 ? "s" : ""}
-                </Typography>
-              )}
-            </Box>
+            <Typography sx={{ color: C.textSec, fontSize: "0.9rem", fontWeight: 600, mb: 0.4 }}>
+              Aucune inscription récente
+            </Typography>
+            <Typography sx={{ color: C.subtle, fontSize: "0.8rem" }}>
+              Les nouvelles inscriptions apparaîtront ici
+            </Typography>
           </Box>
+        ) : (
+          <Stack divider={<Divider sx={{ borderColor: C.borderLight }} />}>
+            {list.map((item, index) => {
+              const client = item.client_details || {};
+              const secondaire =
+                type === "evenement" ? item.evenement_details : item.formation_details;
+              const config = getStatutConfig(item.statut);
 
-          <Button
-            size="small"
-            endIcon={<ArrowForward sx={{ fontSize: 15 }} />}
-            onClick={onViewAll}
-            sx={{
-              textTransform: "none",
-              color: T.accent,
-              fontWeight: 600,
-              fontSize: "0.85rem",
-              borderRadius: 2,
-              px: 1.5,
-              "&:hover": { bgcolor: alpha(T.accent, 0.06) },
-            }}
-          >
-            Voir tout
-          </Button>
-        </Box>
-
-        {/* Liste */}
-        <Card
-          elevation={0}
-          sx={{
-            borderRadius: 3.5,
-            border: `1px solid ${T.border}`,
-            bgcolor: T.surface,
-            overflow: "hidden",
-            boxShadow: T.shadow,
-          }}
-        >
-          {loading ? (
-            <Box sx={{ p: 2.5 }}>
-              {[1, 2, 3].map((i) => (
-                <Skeleton
-                  key={i}
-                  variant="rectangular"
-                  height={72}
-                  sx={{ mb: 1.5, borderRadius: 2.5 }}
-                />
-              ))}
-            </Box>
-          ) : list.length === 0 ? (
-            <Box sx={{ p: 6, textAlign: "center" }}>
-              <Box
-                sx={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: "50%",
-                  bgcolor: alpha(T.muted, 0.08),
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  mx: "auto",
-                  mb: 2,
-                }}
-              >
-                <PersonAdd sx={{ fontSize: 28, color: "#94A3B8" }} />
-              </Box>
-              <Typography sx={{ color: T.muted, fontSize: "0.95rem", fontWeight: 500 }}>
-                Aucune inscription récente
-              </Typography>
-              <Typography sx={{ color: T.muted, fontSize: "0.8rem", mt: 0.5 }}>
-                Les nouvelles inscriptions apparaîtront ici
-              </Typography>
-            </Box>
-          ) : (
-            <Stack divider={<Divider sx={{ borderColor: alpha(T.border, 0.8) }} />}>
-              {list.map((item, index) => {
-                const client = item.client_details || {};
-                const secondaire = type === "evenement" ? item.evenement_details : item.formation_details;
-                const config = getStatutConfig(item.statut);
-
-                return (
-                  <Box
-                    key={item.id || index}
+              return (
+                <Box
+                  key={item.id || index}
+                  onClick={() => onViewItem(item)}
+                  sx={{
+                    px: 2.5,
+                    py: 1.85,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 1.75,
+                    cursor: "pointer",
+                    transition: "all 0.2s ease",
+                    animation: `${fadeSlideUp} 0.4s ease ${index * 60}ms both`,
+                    "&:hover": {
+                      bgcolor: alpha(C.indigo, 0.03),
+                      "& .view-btn": { opacity: 1, color: C.indigo },
+                      "& .item-avatar": { transform: "scale(1.06)" },
+                    },
+                  }}
+                >
+                  <Avatar
+                    className="item-avatar"
                     sx={{
-                      p: 2.2,
-                      display: "flex",
-                      alignItems: "center",
-                      gap: 2,
-                      transition: "background-color 0.2s ease",
-                      cursor: "pointer",
-                      "&:hover": {
-                        bgcolor: alpha(T.accent, 0.03),
-                        "& .view-btn": {
-                          opacity: 1,
-                          color: T.accent,
-                        },
-                      },
+                      width: 42,
+                      height: 42,
+                      bgcolor: alpha(iconColor, 0.12),
+                      color: iconColor,
+                      fontWeight: 700,
+                      fontSize: "0.85rem",
+                      flexShrink: 0,
+                      transition: "transform 0.2s ease",
                     }}
-                    onClick={() => onViewItem(item)}
                   >
-                    <Avatar
+                    {client.prenom?.[0]}
+                    {client.nom?.[0]}
+                  </Avatar>
+
+                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                    <Typography
                       sx={{
-                        width: 44,
-                        height: 44,
-                        bgcolor: alpha(iconColor, 0.12),
-                        color: iconColor,
-                        fontWeight: 700,
-                        fontSize: "0.9rem",
-                        flexShrink: 0,
+                        fontWeight: 600,
+                        color: C.text,
+                        fontSize: "0.875rem",
+                        letterSpacing: "-0.01em",
+                        mb: 0.3,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
                       }}
                     >
-                      {client.prenom?.[0]}{client.nom?.[0]}
-                    </Avatar>
-
-                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                      {client.prenom || "Prénom"} {client.nom || "Nom"}
+                    </Typography>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.3 }}>
+                      <Email sx={{ fontSize: 12, color: C.subtle }} />
                       <Typography
                         sx={{
-                          fontWeight: 650,
-                          color: T.primary,
-                          fontSize: "0.92rem",
-                          mb: 0.3,
-                          letterSpacing: -0.2,
+                          color: C.muted,
+                          fontSize: "0.75rem",
+                          whiteSpace: "nowrap",
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
                         }}
                       >
-                        {client.prenom || "Prénom"} {client.nom || "Nom"}
-                      </Typography>
-
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap" }}>
-                        <Typography
-                          sx={{
-                            color: T.muted,
-                            fontSize: "0.75rem",
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 0.4,
-                          }}
-                        >
-                          <Email sx={{ fontSize: 13 }} />
-                          {client.email || "—"}
-                        </Typography>
-                      </Box>
-
-                      <Typography
-                        sx={{
-                          color: T.secondary,
-                          fontSize: "0.8rem",
-                          mt: 0.6,
-                          fontWeight: 500,
-                        }}
-                      >
-                        {type === "evenement" ? "📅" : "🎓"}{" "}
-                        {secondaire?.titre || (type === "evenement" ? "Événement" : "Formation")}
+                        {client.email || "—"}
                       </Typography>
                     </Box>
-
-                    <Box
+                    <Typography
                       sx={{
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "flex-end",
-                        gap: 0.7,
-                        flexShrink: 0,
+                        color: C.textSec,
+                        fontSize: "0.76rem",
+                        fontWeight: 500,
+                        whiteSpace: "nowrap",
+                        overflow: "hidden",
+                        textOverflow: "ellipsis",
                       }}
                     >
-                      <Chip
-                        label={config.label}
-                        size="small"
-                        sx={{
-                          bgcolor: config.bgcolor,
-                          color: config.color,
-                          fontWeight: 650,
-                          fontSize: "0.7rem",
-                          height: 24,
-                          borderRadius: 1.5,
-                        }}
-                      />
-                      <Typography
-                        sx={{
-                          color: T.muted,
-                          fontSize: "0.72rem",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 0.4,
-                        }}
-                      >
-                        <CalendarToday sx={{ fontSize: 11 }} />
+                      {type === "evenement" ? "Événement" : "Formation"} ·{" "}
+                      {secondaire?.titre || (type === "evenement" ? "Événement" : "Formation")}
+                    </Typography>
+                  </Box>
+
+                  <Box
+                    sx={{
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "flex-end",
+                      gap: 0.65,
+                      flexShrink: 0,
+                    }}
+                  >
+                    <Chip
+                      label={config.label}
+                      size="small"
+                      sx={{
+                        bgcolor: config.bg,
+                        color: config.color,
+                        fontWeight: 600,
+                        fontSize: "0.68rem",
+                        height: 22,
+                        borderRadius: 1.5,
+                        "& .MuiChip-label": { px: 1.2 },
+                      }}
+                    />
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 0.35, color: C.subtle }}>
+                      <CalendarToday sx={{ fontSize: 11 }} />
+                      <Typography sx={{ fontSize: "0.7rem" }}>
                         {item.date_inscription
                           ? new Date(item.date_inscription).toLocaleDateString("fr-FR")
                           : "—"}
                       </Typography>
                     </Box>
-
-                    <Tooltip title="Voir les détails" arrow>
-                      <IconButton
-                        className="view-btn"
-                        size="small"
-                        sx={{
-                          color: T.muted,
-                          opacity: 0.5,
-                          transition: "all 0.2s",
-                          "&:hover": {
-                            bgcolor: alpha(T.accent, 0.1),
-                          },
-                        }}
-                      >
-                        <Visibility fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
                   </Box>
-                );
-              })}
-            </Stack>
-          )}
-        </Card>
-      </Box>
-    </Fade>
+
+                  <Tooltip title="Voir les détails" arrow placement="top">
+                    <IconButton
+                      className="view-btn"
+                      size="small"
+                      sx={{
+                        color: C.subtle,
+                        opacity: 0.35,
+                        transition: "all 0.2s",
+                        "&:hover": { bgcolor: alpha(C.indigo, 0.08) },
+                      }}
+                    >
+                      <Visibility fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
+                </Box>
+              );
+            })}
+          </Stack>
+        )}
+      </Card>
+    </Box>
   );
 };
 
-// ─── DASHBOARD ──────────────────────────────────────────────
+/* ═══════════════════════════════════════════════════════════════
+   MAIN DASHBOARD
+═══════════════════════════════════════════════════════════════ */
 const Dashboard = () => {
   const { user, isAdmin, logout, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
 
   const [inscriptionsEvenements, setInscriptionsEvenements] = useState([]);
@@ -449,6 +863,16 @@ const Dashboard = () => {
   useEffect(() => {
     if (isAdmin) fetchInscriptions();
   }, [isAdmin]);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth < 900) setSidebarOpen(false);
+      else setSidebarOpen(true);
+    };
+    handleResize();
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, []);
 
   const toArray = (payload) => {
     if (Array.isArray(payload)) return payload;
@@ -482,240 +906,187 @@ const Dashboard = () => {
     }
   };
 
+  const handleLogout = () => {
+    logout();
+    navigate("/login");
+  };
+
   if (authLoading) return null;
   if (!isAdmin) return null;
 
-  const actions = [
+  const modules = [
     {
       title: "Relooking",
       description: "Inscrits, détails et gestion complète",
-      icon: <Spa sx={{ fontSize: 26 }} />,
-      color: "#DB2777",
+      icon: <Spa sx={{ fontSize: 22 }} />,
+      color: C.pink,
       path: "/admin/inscriptions-relooking",
     },
     {
       title: "Commandes",
       description: "Suivi et détails des commandes",
-      icon: <ReceiptLong sx={{ fontSize: 26 }} />,
-      color: "#D97706",
+      icon: <ReceiptLong sx={{ fontSize: 22 }} />,
+      color: C.amber,
       path: "/admin/commandes",
     },
     {
       title: "Produits",
       description: "Catalogue et gestion boutique",
-      icon: <Storefront sx={{ fontSize: 26 }} />,
-      color: "#7C3AED",
+      icon: <Storefront sx={{ fontSize: 22 }} />,
+      color: C.violet,
       path: "/admin/produits",
     },
     {
       title: "Événements",
       description: "Création et gestion des événements",
-      icon: <Event sx={{ fontSize: 26 }} />,
-      color: "#2563EB",
+      icon: <Event sx={{ fontSize: 22 }} />,
+      color: C.blue,
       path: "/admin/evenements",
     },
     {
       title: "Formations",
       description: "Formations en ligne & inscriptions",
-      icon: <VideoLibrary sx={{ fontSize: 26 }} />,
-      color: "#059669",
+      icon: <VideoLibrary sx={{ fontSize: 22 }} />,
+      color: C.emerald,
       path: "/admin/formations",
     },
   ];
 
   return (
-    <Box
-      sx={{
-        minHeight: "100vh",
-        bgcolor: T.background,
-        width: "100%",
-      }}
-    >
+    <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg }}>
+      <Sidebar
+        open={sidebarOpen}
+        navigate={navigate}
+        location={location}
+        user={user}
+        onLogout={handleLogout}
+      />
+
       <Box
         sx={{
-          maxWidth: 1280,
-          mx: "auto",
-          px: { xs: 2, sm: 3, md: 4 },
-          py: { xs: 3.5, md: 5 },
+          flex: 1,
+          ml: { xs: `${SIDEBAR_COLLAPSED}px`, md: sidebarOpen ? `${SIDEBAR_W}px` : `${SIDEBAR_COLLAPSED}px` },
+          transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
+          display: "flex",
+          flexDirection: "column",
+          minWidth: 0,
         }}
       >
-        {/* ─── HEADER ─────────────────────────────────────────── */}
-        <Fade in timeout={400}>
-          <Box
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "flex-start",
-              flexWrap: "wrap",
-              gap: 3,
-              mb: { xs: 5, md: 6 },
-            }}
-          >
-            <Box>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 1 }}>
-                <Box
-                  sx={{
-                    width: 42,
-                    height: 42,
-                    borderRadius: 2.5,
-                    bgcolor: T.accentSoft,
-                    color: T.accent,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <DashboardIcon sx={{ fontSize: 22 }} />
-                </Box>
-                <Typography
-                  sx={{
-                    fontWeight: 800,
-                    color: T.primary,
-                    fontSize: { xs: "1.5rem", md: "1.7rem" },
-                    letterSpacing: -0.6,
-                    lineHeight: 1.15,
-                  }}
-                >
-                  Bonjour, {user?.first_name || user?.username || "Admin"}
-                </Typography>
-              </Box>
+        <TopBar
+          open={sidebarOpen}
+          onToggle={() => setSidebarOpen((v) => !v)}
+          currentTime={currentTime}
+          onRefresh={fetchInscriptions}
+        />
+
+        <Box
+          sx={{
+            flex: 1,
+            px: { xs: 2, sm: 3, md: 4 },
+            py: { xs: 2.5, md: 3.5 },
+            maxWidth: 1280,
+            width: "100%",
+            mx: "auto",
+          }}
+        >
+          {/* Modules */}
+          <Box sx={{ mb: 4.5 }}>
+            <Box
+              sx={{
+                display: "flex",
+                alignItems: "center",
+                gap: 1,
+                mb: 2.25,
+                animation: `${fadeSlideUp} 0.4s ease both`,
+              }}
+            >
+              <TrendingUp sx={{ fontSize: 18, color: C.indigo }} />
               <Typography
                 sx={{
-                  color: T.muted,
-                  fontSize: "0.95rem",
-                  ml: { xs: 0, sm: 7 },
-                  textTransform: "capitalize",
+                  fontWeight: 700,
+                  color: C.text,
+                  fontSize: "1rem",
+                  letterSpacing: "-0.02em",
                 }}
               >
-                {currentTime.toLocaleDateString("fr-FR", {
-                  weekday: "long",
-                  day: "numeric",
-                  month: "long",
-                  year: "numeric",
-                })}
+                Modules
               </Typography>
             </Box>
 
-            <Box sx={{ display: "flex", gap: 1.5 }}>
-              <Button
-                variant="outlined"
-                size="medium"
-                startIcon={<Refresh sx={{ fontSize: 18 }} />}
-                onClick={fetchInscriptions}
-                sx={{
-                  borderColor: T.border,
-                  color: T.primary,
-                  borderRadius: 2.5,
-                  textTransform: "none",
-                  fontWeight: 600,
-                  height: 44,
-                  px: 2.5,
-                  bgcolor: T.surface,
-                  boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                  "&:hover": {
-                    borderColor: T.accent,
-                    bgcolor: alpha(T.accent, 0.04),
-                  },
-                }}
-              >
-                Actualiser
-              </Button>
-              <Button
-                variant="contained"
-                size="medium"
-                startIcon={<ExitToApp sx={{ fontSize: 18 }} />}
-                onClick={() => {
-                  logout();
-                  navigate("/login");
-                }}
-                sx={{
-                  bgcolor: T.danger,
-                  borderRadius: 2.5,
-                  textTransform: "none",
-                  fontWeight: 600,
-                  height: 44,
-                  px: 2.5,
-                  boxShadow: "0 4px 14px rgba(220, 38, 38, 0.25)",
-                  "&:hover": {
-                    bgcolor: "#B91C1C",
-                    boxShadow: "0 6px 18px rgba(220, 38, 38, 0.3)",
-                  },
-                }}
-              >
-                Déconnexion
-              </Button>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: {
+                  xs: "1fr",
+                  sm: "1fr 1fr",
+                  md: "repeat(3, 1fr)",
+                  lg: "repeat(5, 1fr)",
+                },
+                gap: 2,
+              }}
+            >
+              {modules.map((mod, i) => (
+                <ModuleCard
+                  key={mod.title}
+                  title={mod.title}
+                  description={mod.description}
+                  icon={mod.icon}
+                  color={mod.color}
+                  onClick={() => navigate(mod.path)}
+                  delay={i * 80}
+                />
+              ))}
             </Box>
           </Box>
-        </Fade>
 
-        {/* ─── MODULES ────────────────────────────────────────── */}
-        <Typography
-          sx={{
-            fontWeight: 700,
-            color: T.primary,
-            fontSize: "1.15rem",
-            mb: 2.5,
-            letterSpacing: -0.3,
-          }}
-        >
-          Modules
-        </Typography>
+          {/* Inscriptions récentes */}
+          <Box>
+            <Typography
+              sx={{
+                fontWeight: 700,
+                color: C.text,
+                fontSize: "1rem",
+                letterSpacing: "-0.02em",
+                mb: 2.5,
+                animation: `${fadeSlideUp} 0.4s ease 0.15s both`,
+              }}
+            >
+              Inscriptions récentes
+            </Typography>
 
-        <Grid container spacing={2.5} sx={{ mb: 6 }}>
-          {actions.map((action, index) => (
-            <Grid item xs={12} sm={6} md={4} lg={2.4} key={action.title}>
-              <ActionCard
-                title={action.title}
-                description={action.description}
-                icon={action.icon}
-                color={action.color}
-                onClick={() => navigate(action.path)}
-                delay={index * 80}
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", lg: "1fr 1fr" },
+                gap: 3,
+              }}
+            >
+              <InscriptionsSection
+                title="Événements"
+                icon={<Event sx={{ fontSize: 18 }} />}
+                iconColor={C.blue}
+                loading={loadingEvenements}
+                data={inscriptionsEvenements}
+                type="evenement"
+                delay={200}
+                onViewAll={() => navigate("/admin/participants-evenements")}
+                onViewItem={() => navigate("/admin/participants-evenements")}
               />
-            </Grid>
-          ))}
-        </Grid>
 
-        {/* ─── INSCRIPTIONS RÉCENTES ──────────────────────────── */}
-        <Typography
-          sx={{
-            fontWeight: 700,
-            color: T.primary,
-            fontSize: "1.15rem",
-            mb: 3,
-            letterSpacing: -0.3,
-          }}
-        >
-          Inscriptions récentes
-        </Typography>
-
-        <Grid container spacing={3.5}>
-          <Grid item xs={12} lg={6}>
-            <InscriptionsSection
-              title="Événements"
-              icon={<Event sx={{ fontSize: 20 }} />}
-              iconColor="#2563EB"
-              loading={loadingEvenements}
-              data={inscriptionsEvenements}
-              type="evenement"
-              onViewAll={() => navigate("/admin/participants-evenements")}
-              onViewItem={() => navigate(`/admin/participants-evenements`)}
-            />
-          </Grid>
-
-          <Grid item xs={12} lg={6}>
-            <InscriptionsSection
-              title="Formations"
-              icon={<VideoLibrary sx={{ fontSize: 20 }} />}
-              iconColor="#059669"
-              loading={loadingFormations}
-              data={inscriptionsFormations}
-              type="formation"
-              onViewAll={() => navigate("/admin/inscriptions-formations")}
-              onViewItem={() => navigate(`/admin/inscriptions-formations`)}
-            />
-          </Grid>
-        </Grid>
+              <InscriptionsSection
+                title="Formations"
+                icon={<VideoLibrary sx={{ fontSize: 18 }} />}
+                iconColor={C.emerald}
+                loading={loadingFormations}
+                data={inscriptionsFormations}
+                type="formation"
+                delay={320}
+                onViewAll={() => navigate("/admin/inscriptions-formations")}
+                onViewItem={() => navigate("/admin/inscriptions-formations")}
+              />
+            </Box>
+          </Box>
+        </Box>
       </Box>
     </Box>
   );

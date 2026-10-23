@@ -51,7 +51,7 @@ const T = {
   textSecondary: '#5C5C5C',
   textMuted: '#8A8A8A',
   border: '#EAEAEA',
-  accent: '#C9A84C',          // or plus raffiné
+  accent: '#C9A84C',
   accentSoft: 'rgba(201, 168, 76, 0.12)',
   accentHover: '#B8943A',
   danger: '#B91C1C',
@@ -84,12 +84,17 @@ const Boutique = () => {
 
   useEffect(() => {
     fetchProduits();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedCategorie, page, sortBy]);
 
   useEffect(() => {
     const storedClient = localStorage.getItem('client_data');
     if (storedClient) {
-      setClient(JSON.parse(storedClient));
+      try {
+        setClient(JSON.parse(storedClient));
+      } catch {
+        localStorage.removeItem('client_data');
+      }
     }
   }, []);
 
@@ -97,17 +102,24 @@ const Boutique = () => {
     setLoading(true);
     setError(null);
     try {
-      const params = { page, page_size: 12, est_disponible: true };
+      // ⚠️ On n'envoie plus est_disponible (ignoré côté backend) ni page_size en dur :
+      //    le backend applique sa propre pagination (StandardPagination, 12/page).
+      const params = { page };
       if (selectedCategorie !== 'all') params.categorie = selectedCategorie;
       if (sortBy === 'price-asc') params.ordering = 'prix';
       else if (sortBy === 'price-desc') params.ordering = '-prix';
       else params.ordering = '-note';
 
       const data = await produitService.getProduits(params);
-      const produitsList = data.results || data || [];
+      const produitsList = data?.results || data || [];
       setProduits(produitsList);
-      setTotalPages(Math.ceil((data.count || produitsList.length || 0) / 12));
+
+      // Pagination : si le backend pagine, `count` existe ; sinon on retombe sur la longueur
+      const count = data?.count ?? produitsList.length ?? 0;
+      const pageSize = 12;
+      setTotalPages(Math.max(1, Math.ceil(count / pageSize)));
     } catch (err) {
+      console.error(err);
       setError('Impossible de charger les produits. Veuillez réessayer.');
     } finally {
       setLoading(false);
@@ -134,16 +146,13 @@ const Boutique = () => {
     );
 
   const ajouterAuPanier = async (produit) => {
-    if (produit.quantite_stock <= 0) {
-      setSnackbar({
-        open: true,
-        message: 'Ce produit est en rupture de stock',
-        severity: 'error',
-      });
+    if (Number(produit.quantite_stock) <= 0) {
+      setSnackbar({ open: true, message: 'Ce produit est en rupture de stock', severity: 'error' });
       return;
     }
 
-    if (!client) {
+    const storedClient = localStorage.getItem('client_data');
+    if (!storedClient) {
       setSnackbar({
         open: true,
         message: 'Veuillez vous connecter pour ajouter au panier',
@@ -153,25 +162,38 @@ const Boutique = () => {
       return;
     }
 
+    let parsedClient;
     try {
-      await panierService.ajouterProduit(client.id, produit.id, 1);
+      parsedClient = JSON.parse(storedClient);
+    } catch {
+      localStorage.removeItem('client_data');
+      setSnackbar({ open: true, message: 'Session invalide, reconnectez-vous', severity: 'warning' });
+      setTimeout(() => navigate('/login'), 1500);
+      return;
+    }
+
+    try {
+      await panierService.ajouterProduit(parsedClient.id, produit.id, 1);
       setSnackbar({ open: true, message: 'Ajouté au panier !', severity: 'success' });
-    } catch (error) {
-      if (error.response?.status === 404) {
+    } catch (err) {
+      const status = err.response?.status;
+      if (status === 401 || status === 403) {
         localStorage.removeItem('client_data');
+        localStorage.removeItem('client_api_token');
         setClient(null);
-        setSnackbar({
-          open: true,
-          message: 'Session expirée. Reconnectez-vous.',
-          severity: 'warning',
-        });
+        setSnackbar({ open: true, message: 'Session expirée. Reconnectez-vous.', severity: 'warning' });
         setTimeout(() => navigate('/login'), 1500);
       } else {
-        setSnackbar({ open: true, message: "Erreur lors de l'ajout", severity: 'error' });
+        setSnackbar({
+          open: true,
+          message: err.response?.data?.error || "Erreur lors de l'ajout",
+          severity: 'error',
+        });
       }
     }
   };
 
+  // ✅ Cohérent avec App.jsx : route /produit/:id
   const handleDetails = (id) => navigate(`/produit/${id}`);
 
   const formatPrice = (price) =>
@@ -179,17 +201,30 @@ const Boutique = () => {
       style: 'currency',
       currency: 'XOF',
       minimumFractionDigits: 0,
-    }).format(price);
+    }).format(Number(price) || 0);
 
-  // ─── PRODUCT CARD PREMIUM ──────────────────────────────────
+  // ─── PRODUCT CARD ──────────────────────────────────────────
   const renderProductCard = (produit, index) => {
     if (!produit) return null;
 
     const imageUrl = produit.image_url || produit.image_principale || heroImage;
     const isFav = favorites.includes(produit.id);
-    const isRupture = produit.quantite_stock <= 0;
-    const isLowStock = produit.quantite_stock > 0 && produit.quantite_stock < 5;
-    const hasPromo = produit.est_en_promotion && produit.prix_promotion && !isRupture;
+    const isRupture = Number(produit.quantite_stock) <= 0;
+    const isLowStock = !isRupture && Number(produit.quantite_stock) < 5;
+
+    // ✅ hasPromo sécurisé : évite la division par zéro et les "NaN%"
+    const hasPromo = Boolean(
+      produit.est_en_promotion &&
+        produit.prix_promotion &&
+        produit.prix &&
+        Number(produit.prix) > 0 &&
+        Number(produit.prix_promotion) < Number(produit.prix) &&
+        !isRupture
+    );
+
+    const discountPercent = hasPromo
+      ? Math.round((1 - Number(produit.prix_promotion) / Number(produit.prix)) * 100)
+      : 0;
 
     return (
       <Grow in timeout={400 + index * 60} key={produit.id}>
@@ -210,17 +245,9 @@ const Boutique = () => {
               borderColor: alpha(T.accent, 0.45),
               boxShadow: `0 24px 48px -16px ${alpha(T.dark, 0.12)}`,
               transform: isRupture ? 'none' : 'translateY(-8px)',
-              '& .product-image': {
-                transform: isRupture ? 'none' : 'scale(1.05)',
-              },
-              '& .add-btn': {
-                bgcolor: T.accent,
-                color: T.dark,
-              },
-              '& .view-btn': {
-                borderColor: T.dark,
-                color: T.dark,
-              },
+              '& .product-image': { transform: isRupture ? 'none' : 'scale(1.05)' },
+              '& .add-btn': { bgcolor: T.accent, color: T.dark },
+              '& .view-btn': { borderColor: T.dark, color: T.dark },
             },
           }}
         >
@@ -255,7 +282,6 @@ const Boutique = () => {
               }}
             />
 
-            {/* Overlay léger en bas pour lisibilité */}
             <Box
               sx={{
                 position: 'absolute',
@@ -268,11 +294,10 @@ const Boutique = () => {
               }}
             />
 
-            {/* Badge promo */}
             {hasPromo && (
               <Chip
                 icon={<LocalOffer sx={{ fontSize: 13, color: `${T.dark} !important` }} />}
-                label={`-${Math.round((1 - produit.prix_promotion / produit.prix) * 100)}%`}
+                label={`-${discountPercent}%`}
                 size="small"
                 sx={{
                   position: 'absolute',
@@ -290,7 +315,6 @@ const Boutique = () => {
               />
             )}
 
-            {/* Badge rupture */}
             {isRupture && (
               <Chip
                 icon={<Warning sx={{ fontSize: 13, color: '#fff !important' }} />}
@@ -311,8 +335,7 @@ const Boutique = () => {
               />
             )}
 
-            {/* Badge stock faible */}
-            {isLowStock && !isRupture && (
+            {isLowStock && (
               <Chip
                 icon={<Warning sx={{ fontSize: 13, color: '#fff !important' }} />}
                 label={`Plus que ${produit.quantite_stock}`}
@@ -332,7 +355,6 @@ const Boutique = () => {
               />
             )}
 
-            {/* Favori */}
             <IconButton
               size="small"
               onClick={(e) => {
@@ -366,14 +388,7 @@ const Boutique = () => {
           </Box>
 
           {/* Infos */}
-          <Box
-            sx={{
-              p: 2.25,
-              flexGrow: 1,
-              display: 'flex',
-              flexDirection: 'column',
-            }}
-          >
+          <Box sx={{ p: 2.25, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
             <Typography
               sx={{
                 color: T.accent,
@@ -405,7 +420,6 @@ const Boutique = () => {
               {produit.nom}
             </Typography>
 
-            {/* Étoiles */}
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.35, mb: 1.75 }}>
               {[1, 2, 3, 4, 5].map((star) => (
                 <Star
@@ -421,16 +435,7 @@ const Boutique = () => {
               </Typography>
             </Box>
 
-            {/* Prix */}
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'baseline',
-                gap: 1.1,
-                mt: 'auto',
-                mb: 1.75,
-              }}
-            >
+            <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.1, mt: 'auto', mb: 1.75 }}>
               {hasPromo ? (
                 <>
                   <Typography
@@ -467,7 +472,6 @@ const Boutique = () => {
               )}
             </Box>
 
-            {/* Actions */}
             <Box sx={{ display: 'flex', gap: 1 }}>
               <Button
                 fullWidth
@@ -484,11 +488,7 @@ const Boutique = () => {
                   color: T.textSecondary,
                   py: 1,
                   transition: 'all 0.25s ease',
-                  '&:hover': {
-                    borderColor: T.dark,
-                    color: T.dark,
-                    bgcolor: 'transparent',
-                  },
+                  '&:hover': { borderColor: T.dark, color: T.dark, bgcolor: 'transparent' },
                 }}
               >
                 Voir
@@ -510,14 +510,8 @@ const Boutique = () => {
                   py: 1,
                   boxShadow: 'none',
                   transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                  '&:hover': {
-                    bgcolor: isRupture ? T.border : T.darkSoft,
-                    boxShadow: 'none',
-                  },
-                  '&.Mui-disabled': {
-                    bgcolor: T.border,
-                    color: T.textMuted,
-                  },
+                  '&:hover': { bgcolor: isRupture ? T.border : T.darkSoft, boxShadow: 'none' },
+                  '&.Mui-disabled': { bgcolor: T.border, color: T.textMuted },
                 }}
               >
                 {isRupture ? 'Rupture' : 'Ajouter'}
@@ -555,12 +549,7 @@ const Boutique = () => {
               <Grid size={{ xs: 6, sm: 4, md: 3 }} key={item}>
                 <Skeleton
                   variant="rectangular"
-                  sx={{
-                    aspectRatio: '3/4',
-                    borderRadius: 3,
-                    mb: 1.75,
-                    bgcolor: alpha(T.border, 0.6),
-                  }}
+                  sx={{ aspectRatio: '3/4', borderRadius: 3, mb: 1.75, bgcolor: alpha(T.border, 0.6) }}
                 />
                 <Skeleton width="35%" height={12} sx={{ mb: 0.8, bgcolor: alpha(T.border, 0.5) }} />
                 <Skeleton width="85%" height={18} sx={{ mb: 0.8, bgcolor: alpha(T.border, 0.5) }} />
@@ -595,7 +584,7 @@ const Boutique = () => {
 
   return (
     <Box sx={{ bgcolor: T.bg, minHeight: '100vh' }}>
-      {/* ─── HERO PREMIUM ──────────────────────────────── */}
+      {/* HERO */}
       <Box
         sx={{
           position: 'relative',
@@ -625,18 +614,9 @@ const Boutique = () => {
           sx={{
             position: 'absolute',
             inset: 0,
-            background: `
-              linear-gradient(
-                to top,
-                ${alpha(T.dark, 0.92)} 0%,
-                ${alpha(T.dark, 0.55)} 45%,
-                ${alpha(T.dark, 0.25)} 100%
-              )
-            `,
+            background: `linear-gradient(to top, ${alpha(T.dark, 0.92)} 0%, ${alpha(T.dark, 0.55)} 45%, ${alpha(T.dark, 0.25)} 100%)`,
           }}
         />
-
-        {/* Ligne dorée décorative */}
         <Box
           sx={{
             position: 'absolute',
@@ -650,14 +630,7 @@ const Boutique = () => {
           }}
         />
 
-        <Container
-          maxWidth="lg"
-          sx={{
-            position: 'relative',
-            zIndex: 1,
-            pb: { xs: 5.5, md: 8 },
-          }}
-        >
+        <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1, pb: { xs: 5.5, md: 8 } }}>
           <Fade in timeout={800}>
             <Box>
               <Typography
@@ -702,13 +675,8 @@ const Boutique = () => {
         </Container>
       </Box>
 
-      {/* ─── CATÉGORIES ────────────────────────────────── */}
-      <Box
-        sx={{
-          bgcolor: T.surface,
-          borderBottom: `1px solid ${T.border}`,
-        }}
-      >
+      {/* CATÉGORIES */}
+      <Box sx={{ bgcolor: T.surface, borderBottom: `1px solid ${T.border}` }}>
         <Container maxWidth="lg">
           <Box
             sx={{
@@ -768,7 +736,7 @@ const Boutique = () => {
         </Container>
       </Box>
 
-      {/* ─── TOOLBAR STICKY ────────────────────────────── */}
+      {/* TOOLBAR */}
       <Box
         sx={{
           bgcolor: alpha(T.surface, 0.92),
@@ -805,10 +773,7 @@ const Boutique = () => {
                   transition: 'all 0.25s ease',
                   '& fieldset': { borderColor: 'transparent' },
                   '&:hover fieldset': { borderColor: alpha(T.accent, 0.35) },
-                  '&.Mui-focused fieldset': {
-                    borderColor: T.accent,
-                    borderWidth: 1.5,
-                  },
+                  '&.Mui-focused fieldset': { borderColor: T.accent, borderWidth: 1.5 },
                 },
               }}
               slotProps={{
@@ -829,14 +794,7 @@ const Boutique = () => {
               }}
             />
 
-            <Box
-              sx={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 2.25,
-                flexWrap: 'wrap',
-              }}
-            >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 2.25, flexWrap: 'wrap' }}>
               <Button
                 variant="outlined"
                 startIcon={<Receipt sx={{ fontSize: 17 }} />}
@@ -852,11 +810,7 @@ const Boutique = () => {
                   py: 0.9,
                   whiteSpace: 'nowrap',
                   transition: 'all 0.25s ease',
-                  '&:hover': {
-                    borderColor: T.accent,
-                    color: T.accent,
-                    bgcolor: T.accentSoft,
-                  },
+                  '&:hover': { borderColor: T.accent, color: T.accent, bgcolor: T.accentSoft },
                 }}
               >
                 Mes commandes
@@ -885,9 +839,7 @@ const Boutique = () => {
                     borderRadius: 2.5,
                     fontSize: '0.84rem',
                     bgcolor: '#F7F6F3',
-                    '& .MuiOutlinedInput-notchedOutline': {
-                      borderColor: 'transparent',
-                    },
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: 'transparent' },
                     '&:hover .MuiOutlinedInput-notchedOutline': {
                       borderColor: alpha(T.accent, 0.35),
                     },
@@ -907,7 +859,7 @@ const Boutique = () => {
         </Container>
       </Box>
 
-      {/* ─── GRILLE PRODUITS ───────────────────────────── */}
+      {/* GRILLE PRODUITS */}
       <Container maxWidth="lg" sx={{ py: { xs: 5, md: 7 } }}>
         {filteredProduits.length === 0 ? (
           <Box sx={{ py: 14, textAlign: 'center' }}>
@@ -965,11 +917,7 @@ const Boutique = () => {
                 px: 3.5,
                 py: 1.1,
                 fontWeight: 600,
-                '&:hover': {
-                  borderColor: T.accent,
-                  color: T.accent,
-                  bgcolor: T.accentSoft,
-                },
+                '&:hover': { borderColor: T.accent, color: T.accent, bgcolor: T.accentSoft },
               }}
             >
               Réinitialiser les filtres
@@ -999,10 +947,7 @@ const Boutique = () => {
                       minWidth: 38,
                       height: 38,
                       transition: 'all 0.25s ease',
-                      '&:hover': {
-                        bgcolor: T.accentSoft,
-                        color: T.accent,
-                      },
+                      '&:hover': { bgcolor: T.accentSoft, color: T.accent },
                       '&.Mui-selected': {
                         bgcolor: T.dark,
                         color: '#fff',
@@ -1017,7 +962,7 @@ const Boutique = () => {
         )}
       </Container>
 
-      {/* ─── CTA FINAL ─────────────────────────────────── */}
+      {/* CTA FINAL */}
       <Box
         sx={{
           py: { xs: 10, md: 14 },
@@ -1027,7 +972,6 @@ const Boutique = () => {
           overflow: 'hidden',
         }}
       >
-        {/* Ligne dorée haute */}
         <Box
           sx={{
             position: 'absolute',
@@ -1094,7 +1038,7 @@ const Boutique = () => {
         </Container>
       </Box>
 
-      {/* ─── SNACKBAR ──────────────────────────────────── */}
+      {/* SNACKBAR */}
       <Snackbar
         open={snackbar.open}
         autoHideDuration={4000}
@@ -1104,10 +1048,7 @@ const Boutique = () => {
         <Alert
           onClose={() => setSnackbar({ ...snackbar, open: false })}
           severity={snackbar.severity}
-          sx={{
-            borderRadius: 2.5,
-            boxShadow: '0 8px 24px rgba(0,0,0,0.12)',
-          }}
+          sx={{ borderRadius: 2.5, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' }}
         >
           {snackbar.message}
         </Alert>

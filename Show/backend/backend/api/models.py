@@ -104,10 +104,9 @@ class Client(models.Model):
             self.telephone = valider_telephone_chiffres(self.telephone)
 
         # ✅ Empêche l'écrasement du hash password via API
-        if self.pk:
+        if self.pk and self.password:
             old = Client.objects.filter(pk=self.pk).values('password').first()
             if old and old['password']:
-                # Si le password a changé ET n'est pas un hash valide → refus
                 if self.password != old['password'] and not is_password_usable(self.password):
                     raise ValidationError({
                         'password': "Utilisez set_password() pour modifier le mot de passe."
@@ -203,9 +202,9 @@ class Forfait(models.Model):
         verbose_name_plural = "Forfaits"
         ordering = ['-created_at']
         constraints = [
-            models.CheckConstraint(check=Q(prix__gte=0), name='forfait_prix_positif'),
-            models.CheckConstraint(check=Q(duree__gt=0), name='forfait_duree_positive'),
-            models.CheckConstraint(check=Q(nb_seances__gt=0), name='forfait_nb_seances_positif'),
+            models.CheckConstraint(condition=Q(prix__gte=0), name='forfait_prix_positif'),
+            models.CheckConstraint(condition=Q(duree__gt=0), name='forfait_duree_positive'),
+            models.CheckConstraint(condition=Q(nb_seances__gt=0), name='forfait_nb_seances_positif'),
         ]
 
 
@@ -291,15 +290,15 @@ class Evenement(models.Model):
         ordering = ['-date_debut']
         constraints = [
             models.CheckConstraint(
-                check=Q(places_total__gte=1),
+                condition=Q(places_total__gte=1),
                 name='evenement_places_total_positif'
             ),
             models.CheckConstraint(
-                check=Q(places_restantes__gte=0),
+                condition=Q(places_restantes__gte=0),
                 name='evenement_places_restantes_positif'
             ),
             models.CheckConstraint(
-                check=Q(prix__gte=0),
+                condition=Q(prix__gte=0),
                 name='evenement_prix_positif'
             ),
         ]
@@ -414,13 +413,13 @@ class Produit(models.Model):
         verbose_name_plural = "Produits"
         ordering = ['-created_at']
         constraints = [
-            models.CheckConstraint(check=Q(prix__gte=0), name='produit_prix_positif'),
+            models.CheckConstraint(condition=Q(prix__gte=0), name='produit_prix_positif'),
             models.CheckConstraint(
-                check=Q(quantite_stock__gte=0),
+                condition=Q(quantite_stock__gte=0),
                 name='produit_stock_positif'
             ),
             models.CheckConstraint(
-                check=Q(note__gte=0) & Q(note__lte=5),
+                condition=Q(note__gte=0) & Q(note__lte=5),
                 name='produit_note_entre_0_et_5'
             ),
         ]
@@ -463,7 +462,7 @@ class AvisProduit(models.Model):
         unique_together = ['produit', 'client']
         constraints = [
             models.CheckConstraint(
-                check=Q(note__gte=1) & Q(note__lte=5),
+                condition=Q(note__gte=1) & Q(note__lte=5),
                 name='avis_note_entre_1_et_5'
             ),
         ]
@@ -510,8 +509,8 @@ class LignePanier(models.Model):
         verbose_name = "Ligne panier"
         verbose_name_plural = "Lignes panier"
         constraints = [
-            models.CheckConstraint(check=Q(quantite__gte=1), name='ligne_panier_quantite_min'),
-            models.CheckConstraint(check=Q(prix_unitaire__gte=0), name='ligne_panier_prix_positif'),
+            models.CheckConstraint(condition=Q(quantite__gte=1), name='ligne_panier_quantite_min'),
+            models.CheckConstraint(condition=Q(prix_unitaire__gte=0), name='ligne_panier_prix_positif'),
         ]
 
 
@@ -553,7 +552,7 @@ class Commande(models.Model):
         verbose_name_plural = "Commandes"
         ordering = ['-date_commande']
         constraints = [
-            models.CheckConstraint(check=Q(total__gte=0), name='commande_total_positif'),
+            models.CheckConstraint(condition=Q(total__gte=0), name='commande_total_positif'),
         ]
 
 
@@ -633,7 +632,7 @@ class RubriqueRelookingFemme(models.Model):
         verbose_name_plural = "Rubriques Relooking Femme"
         ordering = ['ordre', 'nom']
         constraints = [
-            models.CheckConstraint(check=Q(prix__gte=0), name='rubrique_femme_prix_positif'),
+            models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_femme_prix_positif'),
         ]
 
 
@@ -684,7 +683,7 @@ class RubriqueRelookingHomme(models.Model):
         verbose_name_plural = "Rubriques Relooking Homme"
         ordering = ['ordre', 'nom']
         constraints = [
-            models.CheckConstraint(check=Q(prix__gte=0), name='rubrique_homme_prix_positif'),
+            models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_homme_prix_positif'),
         ]
 
 
@@ -755,7 +754,7 @@ class RubriqueAtelier(models.Model):
         ordering = ['ordre', 'nom']
         constraints = [
             models.CheckConstraint(
-                check=Q(nb_personnes_min__lte=F('nb_personnes_max')),
+                condition=Q(nb_personnes_min__lte=F('nb_personnes_max')),
                 name='atelier_min_lte_max'
             ),
         ]
@@ -821,7 +820,7 @@ class FormationEnLigne(models.Model):
         verbose_name_plural = "Formations en ligne"
         ordering = ['ordre', 'date_live']
         constraints = [
-            models.CheckConstraint(check=Q(prix__gte=0), name='formation_prix_positif'),
+            models.CheckConstraint(condition=Q(prix__gte=0), name='formation_prix_positif'),
         ]
 
 
@@ -1043,11 +1042,11 @@ class Promotion(models.Model):
         verbose_name_plural = "Promotions"
         constraints = [
             models.CheckConstraint(
-                check=Q(valeur__gt=0),
+                condition=Q(valeur__gt=0),
                 name='promotion_valeur_positive'
             ),
             models.CheckConstraint(
-                check=Q(date_fin__gt=F('date_debut')),
+                condition=Q(date_fin__gt=F('date_debut')),
                 name='promotion_dates_coherentes'
             ),
         ]
@@ -1293,8 +1292,7 @@ class SiteSettings(models.Model):
     def save(self, *args, **kwargs):
         """Singleton : empêche la création de plusieurs instances."""
         self.pk = 1
-        # ✅ Validation des champs avant sauvegarde
-        self.full_clean()
+        self.full_clean(validate_unique=False)  # évite faux positifs d'unicité sur le pk fixe
         super().save(*args, **kwargs)
 
     def __str__(self):

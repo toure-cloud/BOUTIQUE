@@ -7,8 +7,7 @@ import logging
 import re
 import secrets
 import string
-import traceback
-from datetime import datetime, timedelta
+from datetime import timedelta
 from io import BytesIO
 
 import qrcode
@@ -24,13 +23,13 @@ from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_exempt
 
 from rest_framework import status, viewsets
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import AllowAny, IsAdminUser, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from .models import (
@@ -42,6 +41,7 @@ from .models import (
     RubriqueAtelier, RubriqueRelookingFemme, RubriqueRelookingHomme,
     SiteSettings, TransactionPaiement, Wishlist,
 )
+from .pagination import StandardPagination
 from .serializers import (
     ActualiteSerializer, AdminLogSerializer, AvisProduitSerializer,
     ClientLoginSerializer, ClientRegisterSerializer, ClientSerializer,
@@ -494,6 +494,9 @@ class CommandeDepuisPanierView(APIView):
 # =============================================
 
 class PublicViewSet(viewsets.ModelViewSet):
+    """ViewSet avec lecture publique, écriture admin."""
+    pagination_class = StandardPagination
+
     def get_permissions(self):
         if self.action in ['list', 'retrieve']:
             return [AllowAny()]
@@ -501,6 +504,8 @@ class PublicViewSet(viewsets.ModelViewSet):
 
 
 class AdminOnlyViewSet(viewsets.ModelViewSet):
+    pagination_class = StandardPagination
+
     def get_permissions(self):
         return [IsAdminUser()]
 
@@ -594,6 +599,7 @@ class ProduitViewSet(PublicViewSet):
     queryset = Produit.objects.filter(est_disponible=True).prefetch_related('images_secondaires')
     serializer_class = ProduitSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+    pagination_class = StandardPagination
 
     def get_serializer_context(self):
         ctx = super().get_serializer_context()
@@ -700,6 +706,7 @@ class PaiementViewSet(viewsets.ModelViewSet):
     """
     queryset = TransactionPaiement.objects.all().order_by('-date_creation')
     serializer_class = TransactionPaiementSerializer
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action in ['create', 'generer_qr', 'carte']:
@@ -728,7 +735,7 @@ class PaiementViewSet(viewsets.ModelViewSet):
                 )
 
             reference = generate_reference('QR')
-            expiration = timezone.now() + timedelta(minutes=10)  # 10 min au lieu de 60s
+            expiration = timezone.now() + timedelta(minutes=10)
 
             qr_data = {
                 'reference': reference,
@@ -753,8 +760,6 @@ class PaiementViewSet(viewsets.ModelViewSet):
             img.save(buffer, format="PNG")
             qr_base64 = base64.b64encode(buffer.getvalue()).decode('utf-8')
 
-            # ⚠️ On crée la transaction en EN_ATTENTE uniquement
-            # La validation viendra d'un webhook prestataire
             transaction_obj = TransactionPaiement.objects.create(
                 reference=reference,
                 montant=montant,
@@ -815,7 +820,6 @@ class PaiementViewSet(viewsets.ModelViewSet):
 
             reference = generate_reference('CRD')
 
-            # ⚠️ On crée en EN_ATTENTE - la validation viendra du PSP
             transaction_obj = TransactionPaiement.objects.create(
                 inscription=inscription,
                 montant=inscription.montant,
@@ -848,6 +852,7 @@ class PaiementViewSet(viewsets.ModelViewSet):
 class InscriptionFormationViewSet(viewsets.ModelViewSet):
     queryset = InscriptionFormation.objects.all()
     serializer_class = InscriptionFormationSerializer
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action in ['create', 'verifier_code']:
@@ -1121,6 +1126,7 @@ class TransactionPaiementViewSet(viewsets.ModelViewSet):
     """
     queryset = TransactionPaiement.objects.all()
     serializer_class = TransactionPaiementSerializer
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action == 'create':
@@ -1139,7 +1145,6 @@ class TransactionPaiementViewSet(viewsets.ModelViewSet):
 
             inscription = get_object_or_404(InscriptionFormation, id=inscription_id)
 
-            # ✅ Création en EN_ATTENTE, aucune validation directe
             transaction_obj = TransactionPaiement.objects.create(
                 inscription=inscription,
                 moyen_paiement_id=data.get('moyen_paiement'),
@@ -1210,6 +1215,7 @@ def valider_nom_prenom(valeur, label="Le nom"):
 class ParticipationEvenementViewSet(viewsets.ModelViewSet):
     queryset = ParticipationEvenement.objects.all()
     serializer_class = ParticipationEvenementSerializer
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action == 'create':
@@ -1237,7 +1243,6 @@ class ParticipationEvenementViewSet(viewsets.ModelViewSet):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-            # ✅ Validations préalables
             erreurs = {}
             email, err = valider_email_format(data.get('email'))
             if err:
@@ -1268,7 +1273,6 @@ class ParticipationEvenementViewSet(viewsets.ModelViewSet):
             if erreurs:
                 return Response(erreurs, status=status.HTTP_400_BAD_REQUEST)
 
-            # ✅ Transaction atomique avec verrou
             with transaction.atomic():
                 evenement = Evenement.objects.select_for_update().get(id=evenement_id)
 
@@ -1386,6 +1390,7 @@ class SiteSettingsViewSet(AdminOnlyViewSet):
 class CommandeViewSet(viewsets.ModelViewSet):
     queryset = Commande.objects.all().order_by('-date_commande')
     serializer_class = CommandeSerializer
+    pagination_class = StandardPagination
 
     def get_permissions(self):
         if self.action in ['create', 'list']:
@@ -1732,17 +1737,16 @@ class AdminInscriptionRelookingViewSet(AdminOnlyViewSet):
         if type_relooking:
             queryset = queryset.filter(type=type_relooking)
         return queryset
-    
-    
-    
-    
-from rest_framework.decorators import api_view, permission_classes
-from rest_framework.permissions import AllowAny
+
+
+# =============================================
+# ✅ MOYENS DE PAIEMENT PUBLICS
+# =============================================
 
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def moyens_paiement_publics(request):
-    moyens = MoyenPaiement.objects.filter(actif=True).order_by('ordre', 'nom')
-    serializer = MoyenPaiementSerializer(moyens, many=True)
+    """Endpoint public léger pour lister les moyens de paiement actifs."""
+    moyens = MoyenPaiement.objects.filter(est_actif=True).order_by('ordre', 'nom')
+    serializer = MoyenPaiementSerializer(moyens, many=True, context={'request': request})
     return Response(serializer.data)
-    

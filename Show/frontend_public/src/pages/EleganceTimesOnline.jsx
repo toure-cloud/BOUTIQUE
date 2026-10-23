@@ -22,6 +22,9 @@ import {
   Fade,
   Grow,
   alpha,
+  keyframes,
+  Snackbar,
+  Alert,
 } from '@mui/material';
 import {
   Facebook,
@@ -39,25 +42,36 @@ import {
   Bookmark,
   BookmarkBorder,
   AccessTime,
+  AutoAwesome,
 } from '@mui/icons-material';
 
-// ─────────────────────────────────────────────────────────────
-// PALETTE PREMIUM (cohérente avec Boutique)
-// ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════
+// 🎨 DESIGN TOKENS — PREMIUM (alignés Home / Boutique)
+// ═══════════════════════════════════════════════════════════
 const T = {
-  bg: '#F8F7F4',
+  ivory: '#FBF9F6',
+  ivoryDeep: '#F5F1EA',
   surface: '#FFFFFF',
-  dark: '#1A1A1A',
-  darkSoft: '#2C2C2C',
-  textPrimary: '#1A1A1A',
-  textSecondary: '#5C5C5C',
-  textMuted: '#8A8A8A',
-  border: '#EAEAEA',
-  accent: '#C9A84C',
-  accentSoft: 'rgba(201, 168, 76, 0.12)',
-  accentHover: '#B8943A',
+  ink: '#0E0E0E',
+  inkSoft: '#1F1F1F',
+  textPrimary: '#0E0E0E',
+  textSecondary: '#5A5A5A',
+  textMuted: '#9A9A9A',
+  border: '#EAE6DE',
+  borderStrong: '#D9D3C7',
+  gold: '#B8935A',
+  goldSoft: 'rgba(184, 147, 90, 0.12)',
+  goldDeep: '#8B6F3F',
+  goldGlow: 'rgba(184, 147, 90, 0.25)',
   danger: '#B91C1C',
+  fontSerif: '"Playfair Display", Georgia, serif',
+  fontSans: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
 };
+
+const pulseSoft = keyframes`
+  0%, 100% { box-shadow: 0 0 0 0 rgba(184, 147, 90, 0.35); }
+  50% { box-shadow: 0 0 0 8px rgba(184, 147, 90, 0); }
+`;
 
 // ─── Helpers ────────────────────────────────────────────────
 const getInitials = (name = '') =>
@@ -69,19 +83,18 @@ const getInitials = (name = '') =>
     .toUpperCase();
 
 const AVATAR_COLORS = [
-  '#C9A84C',
-  '#1A1A1A',
+  '#B8935A',
+  '#0E0E0E',
   '#6D4C41',
   '#37474F',
   '#4A148C',
   '#004D40',
 ];
 
-// Image de secours élégante (fallback unique et fiable)
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=800&q=80';
 
-// ─── Données (images distinctes + fiables) ──────────────────
+// ─── Données ────────────────────────────────────────────────
 const ARTICLES = [
   {
     id: 1,
@@ -194,7 +207,9 @@ const ARTICLES = [
   },
 ];
 
-const ARTICLES_POPULAIRES = ARTICLES.slice(0, 4);
+const ARTICLES_POPULAIRES = [...ARTICLES]
+  .sort((a, b) => b.views - a.views)
+  .slice(0, 4);
 
 const CATEGORIES = [
   'Tous',
@@ -212,17 +227,25 @@ const EleganceTimesOnline = () => {
   const [likedArticles, setLikedArticles] = useState({});
   const [bookmarkedArticles, setBookmarkedArticles] = useState({});
   const [currentPage, setCurrentPage] = useState(0);
+  const [snack, setSnack] = useState({ open: false, message: '', severity: 'success' });
+  const [email, setEmail] = useState('');
   const articlesPerPage = 3;
 
-  // Hydratation localStorage
+  // Hydratation localStorage (safe)
   useEffect(() => {
     try {
       const savedLikes = localStorage.getItem('elegance_likes');
-      if (savedLikes) setLikedArticles(JSON.parse(savedLikes));
+      if (savedLikes) {
+        const parsed = JSON.parse(savedLikes);
+        if (parsed && typeof parsed === 'object') setLikedArticles(parsed);
+      }
       const savedBookmarks = localStorage.getItem('elegance_bookmarks');
-      if (savedBookmarks) setBookmarkedArticles(JSON.parse(savedBookmarks));
-    } catch (e) {
-      console.error('Erreur lecture localStorage:', e);
+      if (savedBookmarks) {
+        const parsed = JSON.parse(savedBookmarks);
+        if (parsed && typeof parsed === 'object') setBookmarkedArticles(parsed);
+      }
+    } catch {
+      // ignore corrupt storage
     }
   }, []);
 
@@ -230,28 +253,67 @@ const EleganceTimesOnline = () => {
     try {
       localStorage.setItem('elegance_likes', JSON.stringify(likedArticles));
       localStorage.setItem('elegance_bookmarks', JSON.stringify(bookmarkedArticles));
-    } catch (e) {
-      console.error('Erreur écriture localStorage:', e);
+    } catch {
+      // ignore quota / private mode
     }
   }, [likedArticles, bookmarkedArticles]);
 
   const handleLike = (articleId) => {
-    setLikedArticles((prev) => ({
-      ...prev,
-      [articleId]: !prev[articleId],
-    }));
+    setLikedArticles((prev) => {
+      const next = { ...prev, [articleId]: !prev[articleId] };
+      setSnack({
+        open: true,
+        message: next[articleId] ? 'Ajouté aux favoris' : 'Retiré des favoris',
+        severity: 'success',
+      });
+      return next;
+    });
   };
 
   const handleBookmark = (articleId) => {
-    setBookmarkedArticles((prev) => ({
-      ...prev,
-      [articleId]: !prev[articleId],
-    }));
+    setBookmarkedArticles((prev) => {
+      const next = { ...prev, [articleId]: !prev[articleId] };
+      setSnack({
+        open: true,
+        message: next[articleId] ? 'Article sauvegardé' : 'Sauvegarde retirée',
+        severity: 'success',
+      });
+      return next;
+    });
   };
 
-  const handleCategoryChange = (e, newValue) => {
+  const handleShare = async (article) => {
+    const url = window.location.href;
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: article.title,
+          text: article.excerpt,
+          url,
+        });
+      } else {
+        await navigator.clipboard.writeText(url);
+        setSnack({ open: true, message: 'Lien copié', severity: 'success' });
+      }
+    } catch {
+      setSnack({ open: true, message: 'Partage annulé', severity: 'info' });
+    }
+  };
+
+  const handleCategoryChange = (_e, newValue) => {
     setSelectedCategory(newValue);
     setCurrentPage(0);
+  };
+
+  const handleNewsletter = (e) => {
+    e.preventDefault();
+    const trimmed = email.trim();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+      setSnack({ open: true, message: 'Email invalide', severity: 'warning' });
+      return;
+    }
+    setSnack({ open: true, message: 'Inscription enregistrée', severity: 'success' });
+    setEmail('');
   };
 
   const filteredArticles = useMemo(
@@ -262,7 +324,7 @@ const EleganceTimesOnline = () => {
     [selectedCategory]
   );
 
-  const totalPages = Math.ceil(filteredArticles.length / articlesPerPage);
+  const totalPages = Math.max(1, Math.ceil(filteredArticles.length / articlesPerPage));
 
   const displayedArticles = useMemo(
     () =>
@@ -273,111 +335,132 @@ const EleganceTimesOnline = () => {
     [filteredArticles, currentPage]
   );
 
+  // Premier featured uniquement (évite doublon si plusieurs featured)
   const featuredArticle = useMemo(
     () => ARTICLES.find((a) => a.featured) || ARTICLES[0],
     []
   );
 
-  // Helper image robuste
   const handleImageError = (e) => {
     e.currentTarget.onerror = null;
     e.currentTarget.src = FALLBACK_IMAGE;
   };
 
   return (
-    <Box sx={{ backgroundColor: T.bg, minHeight: '100vh' }}>
-      {/* ─── HERO PREMIUM ──────────────────────────────── */}
+    <Box sx={{ bgcolor: T.ivory, minHeight: '100vh' }}>
+      {/* ─── HERO ─────────────────────────────────────────────── */}
       <Box
         sx={{
-          backgroundColor: T.dark,
-          color: '#FFF',
-          py: { xs: 6, md: 9 },
+          bgcolor: T.ink,
+          color: '#fff',
+          py: { xs: 7, md: 10 },
           textAlign: 'center',
           position: 'relative',
           overflow: 'hidden',
         }}
       >
-        {/* Cercles décoratifs subtils */}
-        <Box
-          sx={{
-            position: 'absolute',
-            top: -120,
-            right: -80,
-            width: 340,
-            height: 340,
-            borderRadius: '50%',
-            background: alpha('#FFFFFF', 0.03),
-          }}
-        />
-        <Box
-          sx={{
-            position: 'absolute',
-            bottom: -160,
-            left: -100,
-            width: 420,
-            height: 420,
-            borderRadius: '50%',
-            background: alpha('#FFFFFF', 0.02),
-          }}
-        />
-
-        {/* Ligne dorée haute */}
         <Box
           sx={{
             position: 'absolute',
             top: 0,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            width: 70,
+            left: 0,
+            right: 0,
             height: 3,
-            bgcolor: T.accent,
+            background: `linear-gradient(90deg, transparent, ${T.gold}, transparent)`,
+            opacity: 0.75,
+          }}
+        />
+        <Box
+          sx={{
+            position: 'absolute',
+            top: -140,
+            right: -90,
+            width: 360,
+            height: 360,
+            borderRadius: '50%',
+            bgcolor: alpha('#fff', 0.03),
+          }}
+        />
+        <Box
+          sx={{
+            position: 'absolute',
+            bottom: -180,
+            left: -110,
+            width: 440,
+            height: 440,
+            borderRadius: '50%',
+            bgcolor: alpha('#fff', 0.02),
           }}
         />
 
         <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
-          <Fade in timeout={700}>
+          <Fade in timeout={800}>
             <Box>
               <Typography
                 sx={{
-                  fontFamily: '"Playfair Display", serif',
-                  fontWeight: 300,
+                  color: alpha('#fff', 0.55),
+                  letterSpacing: 5,
+                  fontWeight: 500,
+                  fontSize: { xs: '0.68rem', md: '0.75rem' },
+                  textTransform: 'uppercase',
+                  mb: 2.5,
+                  fontFamily: T.fontSans,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 1,
+                }}
+              >
+                <AutoAwesome sx={{ fontSize: 14, color: T.gold }} />
+                Magazine
+              </Typography>
+
+              <Typography
+                sx={{
+                  fontFamily: T.fontSerif,
+                  fontWeight: 400,
                   fontSize: { xs: '2.6rem', md: '4.2rem' },
-                  letterSpacing: '3px',
+                  letterSpacing: -1,
                   mb: 1.5,
                   lineHeight: 1.05,
                 }}
               >
                 Elegance Times
               </Typography>
+
               <Typography
                 sx={{
                   fontWeight: 400,
-                  letterSpacing: '6px',
-                  color: alpha('#FFFFFF', 0.55),
-                  fontSize: { xs: '0.75rem', md: '0.9rem' },
+                  letterSpacing: 5,
+                  color: alpha('#fff', 0.5),
+                  fontSize: { xs: '0.72rem', md: '0.85rem' },
                   textTransform: 'uppercase',
-                  mb: 3,
+                  mb: 3.5,
+                  fontFamily: T.fontSans,
                 }}
               >
                 L'excellence de la mode
               </Typography>
-              <Divider
+
+              <Box
                 sx={{
-                  width: 60,
+                  width: 56,
+                  height: 2,
+                  bgcolor: T.gold,
                   mx: 'auto',
                   mb: 3.5,
-                  borderColor: alpha(T.accent, 0.6),
-                  borderWidth: 1.5,
+                  opacity: 0.8,
                 }}
               />
+
               <Typography
                 sx={{
                   maxWidth: 520,
                   mx: 'auto',
-                  color: alpha('#FFFFFF', 0.72),
-                  fontSize: { xs: '0.98rem', md: '1.1rem' },
+                  color: alpha('#fff', 0.7),
+                  fontSize: { xs: '0.95rem', md: '1.05rem' },
                   fontWeight: 300,
-                  lineHeight: 1.7,
+                  lineHeight: 1.75,
+                  fontFamily: T.fontSans,
                 }}
               >
                 Découvrez l'actualité de la mode, les tendances, les conseils et
@@ -388,9 +471,9 @@ const EleganceTimesOnline = () => {
         </Container>
       </Box>
 
-      <Container maxWidth="lg" sx={{ py: { xs: 5, md: 7 } }}>
+      <Container maxWidth="lg" sx={{ py: { xs: 5, md: 8 } }}>
         <Grid container spacing={4.5}>
-          {/* ─── CONTENU PRINCIPAL ─────────────────────── */}
+          {/* ─── CONTENU PRINCIPAL ───────────────────────────── */}
           <Grid size={{ xs: 12, md: 8 }}>
             {/* Article en vedette */}
             {featuredArticle && (
@@ -398,29 +481,30 @@ const EleganceTimesOnline = () => {
                 <Card
                   elevation={0}
                   sx={{
-                    mb: 5,
-                    borderRadius: 3.5,
+                    mb: 5.5,
+                    borderRadius: 2.5,
                     overflow: 'hidden',
                     border: `1px solid ${T.border}`,
-                    backgroundColor: T.surface,
-                    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
+                    bgcolor: T.surface,
+                    transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
                     '&:hover': {
-                      boxShadow: `0 28px 56px -18px ${alpha(T.dark, 0.14)}`,
-                      borderColor: alpha(T.accent, 0.35),
+                      boxShadow: `0 32px 64px -18px ${alpha(T.ink, 0.14)}`,
+                      borderColor: alpha(T.gold, 0.4),
+                      '& .featured-img': { transform: 'scale(1.04)' },
                     },
                   }}
                 >
-                  <Box sx={{ position: 'relative' }}>
+                  <Box sx={{ position: 'relative', overflow: 'hidden' }}>
                     <CardMedia
                       component="img"
+                      className="featured-img"
                       image={featuredArticle.image}
                       alt={featuredArticle.title}
                       onError={handleImageError}
                       sx={{
                         height: { xs: 260, md: 420 },
                         objectFit: 'cover',
-                        transition: 'transform 0.7s ease',
-                        '&:hover': { transform: 'scale(1.03)' },
+                        transition: 'transform 0.9s cubic-bezier(0.16, 1, 0.3, 1)',
                       }}
                     />
                     <Chip
@@ -429,25 +513,27 @@ const EleganceTimesOnline = () => {
                         position: 'absolute',
                         top: 18,
                         left: 18,
-                        bgcolor: T.accent,
-                        color: T.dark,
+                        bgcolor: T.gold,
+                        color: '#fff',
                         fontWeight: 700,
                         fontSize: '0.68rem',
-                        letterSpacing: '0.8px',
+                        letterSpacing: 1.2,
                         height: 28,
                         borderRadius: 1.5,
-                        boxShadow: '0 4px 14px rgba(0,0,0,0.15)',
+                        fontFamily: T.fontSans,
+                        boxShadow: `0 4px 16px ${T.goldGlow}`,
+                        animation: `${pulseSoft} 2.8s ease-in-out infinite`,
                       }}
                     />
                   </Box>
 
-                  <CardContent sx={{ p: { xs: 3, md: 4 } }}>
+                  <CardContent sx={{ p: { xs: 3, md: 4.5 } }}>
                     <Box
                       sx={{
                         display: 'flex',
                         alignItems: 'center',
                         gap: 1.5,
-                        mb: 2,
+                        mb: 2.2,
                         flexWrap: 'wrap',
                       }}
                     >
@@ -455,29 +541,47 @@ const EleganceTimesOnline = () => {
                         label={featuredArticle.category}
                         size="small"
                         sx={{
-                          bgcolor: T.dark,
+                          bgcolor: T.ink,
                           color: '#fff',
-                          fontWeight: 600,
-                          fontSize: '0.68rem',
+                          fontWeight: 700,
+                          fontSize: '0.66rem',
+                          letterSpacing: 0.8,
                           height: 26,
                           borderRadius: 1.5,
+                          fontFamily: T.fontSans,
                         }}
                       />
                       <Typography
-                        variant="caption"
-                        sx={{ color: T.textMuted, fontWeight: 500 }}
+                        sx={{
+                          color: T.textMuted,
+                          fontWeight: 500,
+                          fontSize: '0.78rem',
+                          fontFamily: T.fontSans,
+                        }}
                       >
                         {featuredArticle.date}
                       </Typography>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Visibility sx={{ fontSize: 14, color: T.textMuted }} />
-                        <Typography variant="caption" sx={{ color: T.textMuted }}>
-                          {featuredArticle.views.toLocaleString()}
+                        <Typography
+                          sx={{
+                            color: T.textMuted,
+                            fontSize: '0.78rem',
+                            fontFamily: T.fontSans,
+                          }}
+                        >
+                          {featuredArticle.views.toLocaleString('fr-FR')}
                         </Typography>
                       </Box>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <AccessTime sx={{ fontSize: 14, color: T.textMuted }} />
-                        <Typography variant="caption" sx={{ color: T.textMuted }}>
+                        <Typography
+                          sx={{
+                            color: T.textMuted,
+                            fontSize: '0.78rem',
+                            fontFamily: T.fontSans,
+                          }}
+                        >
                           {featuredArticle.readTime} min
                         </Typography>
                       </Box>
@@ -485,13 +589,13 @@ const EleganceTimesOnline = () => {
 
                     <Typography
                       sx={{
-                        fontFamily: '"Playfair Display", serif',
-                        fontWeight: 600,
+                        fontFamily: T.fontSerif,
+                        fontWeight: 500,
                         color: T.textPrimary,
-                        mb: 1.75,
-                        fontSize: { xs: '1.55rem', md: '2.1rem' },
-                        lineHeight: 1.25,
-                        letterSpacing: -0.4,
+                        mb: 2,
+                        fontSize: { xs: '1.55rem', md: '2.15rem' },
+                        lineHeight: 1.22,
+                        letterSpacing: -0.5,
                       }}
                     >
                       {featuredArticle.title}
@@ -500,9 +604,11 @@ const EleganceTimesOnline = () => {
                     <Typography
                       sx={{
                         color: T.textSecondary,
-                        mb: 3,
-                        lineHeight: 1.75,
+                        mb: 3.5,
+                        lineHeight: 1.8,
                         fontSize: '1.02rem',
+                        fontFamily: T.fontSans,
+                        fontWeight: 300,
                       }}
                     >
                       {featuredArticle.excerpt}
@@ -520,38 +626,50 @@ const EleganceTimesOnline = () => {
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Avatar
                           sx={{
-                            width: 36,
-                            height: 36,
-                            bgcolor: T.dark,
-                            fontSize: '0.78rem',
+                            width: 40,
+                            height: 40,
+                            bgcolor: T.ink,
+                            fontSize: '0.8rem',
                             fontWeight: 600,
+                            fontFamily: T.fontSans,
                           }}
                         >
                           {getInitials(featuredArticle.author)}
                         </Avatar>
                         <Box>
                           <Typography
-                            variant="body2"
-                            sx={{ color: T.textPrimary, fontWeight: 600 }}
+                            sx={{
+                              color: T.textPrimary,
+                              fontWeight: 600,
+                              fontSize: '0.9rem',
+                              fontFamily: T.fontSans,
+                            }}
                           >
                             {featuredArticle.author}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: T.textMuted }}>
+                          <Typography
+                            sx={{
+                              color: T.textMuted,
+                              fontSize: '0.75rem',
+                              fontFamily: T.fontSans,
+                            }}
+                          >
                             {featuredArticle.readTime} min de lecture
                           </Typography>
                         </Box>
                       </Box>
 
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <IconButton
                           size="small"
                           onClick={() => handleLike(featuredArticle.id)}
+                          aria-label="J'aime"
                           sx={{
                             color: likedArticles[featuredArticle.id]
                               ? T.danger
                               : T.textMuted,
-                            transition: 'all 0.2s',
-                            '&:hover': { transform: 'scale(1.12)' },
+                            transition: 'all 0.25s ease',
+                            '&:hover': { transform: 'scale(1.15)', color: T.danger },
                           }}
                         >
                           {likedArticles[featuredArticle.id] ? (
@@ -560,25 +678,46 @@ const EleganceTimesOnline = () => {
                             <FavoriteBorder fontSize="small" />
                           )}
                         </IconButton>
-                        <Typography variant="caption" sx={{ color: T.textMuted, mr: 0.5 }}>
+                        <Typography
+                          sx={{
+                            color: T.textMuted,
+                            fontSize: '0.78rem',
+                            mr: 0.8,
+                            fontFamily: T.fontSans,
+                            minWidth: 18,
+                          }}
+                        >
                           {featuredArticle.likes +
                             (likedArticles[featuredArticle.id] ? 1 : 0)}
                         </Typography>
 
-                        <IconButton size="small" sx={{ color: T.textMuted }}>
+                        <IconButton
+                          size="small"
+                          aria-label="Commentaires"
+                          sx={{ color: T.textMuted }}
+                        >
                           <Comment fontSize="small" />
                         </IconButton>
-                        <Typography variant="caption" sx={{ color: T.textMuted, mr: 0.5 }}>
+                        <Typography
+                          sx={{
+                            color: T.textMuted,
+                            fontSize: '0.78rem',
+                            mr: 0.8,
+                            fontFamily: T.fontSans,
+                          }}
+                        >
                           {featuredArticle.comments}
                         </Typography>
 
                         <IconButton
                           size="small"
                           onClick={() => handleBookmark(featuredArticle.id)}
+                          aria-label="Sauvegarder"
                           sx={{
                             color: bookmarkedArticles[featuredArticle.id]
-                              ? T.dark
+                              ? T.gold
                               : T.textMuted,
+                            '&:hover': { color: T.gold },
                           }}
                         >
                           {bookmarkedArticles[featuredArticle.id] ? (
@@ -588,7 +727,15 @@ const EleganceTimesOnline = () => {
                           )}
                         </IconButton>
 
-                        <IconButton size="small" sx={{ color: T.textMuted }}>
+                        <IconButton
+                          size="small"
+                          onClick={() => handleShare(featuredArticle)}
+                          aria-label="Partager"
+                          sx={{
+                            color: T.textMuted,
+                            '&:hover': { color: T.gold },
+                          }}
+                        >
                           <Share fontSize="small" />
                         </IconButton>
                       </Box>
@@ -610,22 +757,30 @@ const EleganceTimesOnline = () => {
                 onChange={handleCategoryChange}
                 variant="scrollable"
                 scrollButtons="auto"
+                allowScrollButtonsMobile
                 sx={{
+                  minHeight: 48,
                   '& .MuiTab-root': {
                     textTransform: 'none',
                     fontWeight: 500,
                     fontSize: '0.9rem',
                     color: T.textMuted,
                     minHeight: 48,
+                    fontFamily: T.fontSans,
+                    px: 2.2,
                     '&.Mui-selected': {
-                      color: T.dark,
-                      fontWeight: 600,
+                      color: T.textPrimary,
+                      fontWeight: 700,
                     },
                   },
                   '& .MuiTabs-indicator': {
-                    backgroundColor: T.accent,
+                    bgcolor: T.gold,
                     height: 2.5,
                     borderRadius: 2,
+                  },
+                  '& .MuiTabs-scrollButtons': {
+                    color: T.textMuted,
+                    '&.Mui-disabled': { opacity: 0.3 },
                   },
                 }}
               >
@@ -642,14 +797,20 @@ const EleganceTimesOnline = () => {
                   <Paper
                     elevation={0}
                     sx={{
-                      p: 6,
+                      p: 7,
                       textAlign: 'center',
-                      borderRadius: 3,
-                      border: `1px dashed ${T.border}`,
-                      backgroundColor: T.surface,
+                      borderRadius: 2.5,
+                      border: `1px dashed ${T.borderStrong}`,
+                      bgcolor: T.surface,
                     }}
                   >
-                    <Typography sx={{ color: T.textMuted, fontSize: '1rem' }}>
+                    <Typography
+                      sx={{
+                        color: T.textMuted,
+                        fontSize: '1rem',
+                        fontFamily: T.fontSans,
+                      }}
+                    >
                       Aucun article dans cette catégorie pour le moment.
                     </Typography>
                   </Paper>
@@ -657,34 +818,33 @@ const EleganceTimesOnline = () => {
               ) : (
                 displayedArticles.map((article, index) => (
                   <Grid size={{ xs: 12 }} key={article.id}>
-                    <Grow in timeout={400 + index * 80}>
+                    <Grow in timeout={350 + index * 90}>
                       <Card
                         elevation={0}
                         sx={{
                           display: 'flex',
                           flexDirection: { xs: 'column', sm: 'row' },
-                          borderRadius: 3,
+                          borderRadius: 2.5,
                           overflow: 'hidden',
                           border: `1px solid ${T.border}`,
-                          backgroundColor: T.surface,
-                          transition: 'all 0.35s cubic-bezier(0.4, 0, 0.2, 1)',
+                          bgcolor: T.surface,
+                          transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                           '&:hover': {
                             transform: 'translateY(-6px)',
-                            boxShadow: `0 20px 40px -14px ${alpha(T.dark, 0.12)}`,
-                            borderColor: alpha(T.accent, 0.4),
-                            '& .article-img': {
-                              transform: 'scale(1.05)',
-                            },
+                            boxShadow: `0 24px 48px -14px ${alpha(T.ink, 0.12)}`,
+                            borderColor: alpha(T.gold, 0.4),
+                            '& .article-img': { transform: 'scale(1.05)' },
                           },
                         }}
                       >
                         <Box
                           sx={{
                             width: { xs: '100%', sm: 260 },
-                            height: { xs: 200, sm: 210 },
+                            height: { xs: 200, sm: 220 },
                             flexShrink: 0,
                             overflow: 'hidden',
                             position: 'relative',
+                            bgcolor: T.ivoryDeep,
                           }}
                         >
                           <CardMedia
@@ -697,7 +857,8 @@ const EleganceTimesOnline = () => {
                               width: '100%',
                               height: '100%',
                               objectFit: 'cover',
-                              transition: 'transform 0.6s ease',
+                              transition:
+                                'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
                             }}
                           />
                         </Box>
@@ -705,7 +866,7 @@ const EleganceTimesOnline = () => {
                         <CardContent
                           sx={{
                             flex: 1,
-                            p: 3,
+                            p: 3.2,
                             display: 'flex',
                             flexDirection: 'column',
                           }}
@@ -715,24 +876,30 @@ const EleganceTimesOnline = () => {
                               display: 'flex',
                               alignItems: 'center',
                               gap: 1.25,
-                              mb: 1.25,
+                              mb: 1.4,
                             }}
                           >
                             <Chip
                               label={article.category}
                               size="small"
                               sx={{
-                                bgcolor: alpha(T.accent, 0.12),
-                                color: T.accentHover,
-                                fontWeight: 600,
-                                fontSize: '0.65rem',
+                                bgcolor: T.goldSoft,
+                                color: T.goldDeep,
+                                fontWeight: 700,
+                                fontSize: '0.64rem',
+                                letterSpacing: 0.6,
                                 height: 24,
                                 borderRadius: 1.5,
+                                fontFamily: T.fontSans,
                               }}
                             />
                             <Typography
-                              variant="caption"
-                              sx={{ color: T.textMuted, fontWeight: 500 }}
+                              sx={{
+                                color: T.textMuted,
+                                fontWeight: 500,
+                                fontSize: '0.76rem',
+                                fontFamily: T.fontSans,
+                              }}
                             >
                               {article.date}
                             </Typography>
@@ -740,12 +907,12 @@ const EleganceTimesOnline = () => {
 
                           <Typography
                             sx={{
-                              fontFamily: '"Playfair Display", serif',
-                              fontWeight: 600,
+                              fontFamily: T.fontSerif,
+                              fontWeight: 500,
                               color: T.textPrimary,
-                              mb: 1.25,
-                              fontSize: '1.15rem',
-                              lineHeight: 1.35,
+                              mb: 1.3,
+                              fontSize: '1.18rem',
+                              lineHeight: 1.32,
                               display: '-webkit-box',
                               WebkitLineClamp: 2,
                               WebkitBoxOrient: 'vertical',
@@ -756,7 +923,6 @@ const EleganceTimesOnline = () => {
                           </Typography>
 
                           <Typography
-                            variant="body2"
                             sx={{
                               color: T.textSecondary,
                               mb: 2.5,
@@ -765,7 +931,10 @@ const EleganceTimesOnline = () => {
                               WebkitLineClamp: 2,
                               WebkitBoxOrient: 'vertical',
                               overflow: 'hidden',
-                              lineHeight: 1.6,
+                              lineHeight: 1.65,
+                              fontSize: '0.9rem',
+                              fontFamily: T.fontSans,
+                              fontWeight: 300,
                             }}
                           >
                             {article.excerpt}
@@ -780,36 +949,49 @@ const EleganceTimesOnline = () => {
                               gap: 1.5,
                             }}
                           >
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                            <Box
+                              sx={{ display: 'flex', alignItems: 'center', gap: 1 }}
+                            >
                               <Avatar
                                 sx={{
-                                  width: 28,
-                                  height: 28,
+                                  width: 30,
+                                  height: 30,
                                   bgcolor:
-                                    AVATAR_COLORS[article.id % AVATAR_COLORS.length],
+                                    AVATAR_COLORS[
+                                      article.id % AVATAR_COLORS.length
+                                    ],
                                   fontSize: '0.68rem',
                                   fontWeight: 600,
+                                  fontFamily: T.fontSans,
                                 }}
                               >
                                 {getInitials(article.author)}
                               </Avatar>
                               <Typography
-                                variant="caption"
-                                sx={{ color: T.textSecondary, fontWeight: 500 }}
+                                sx={{
+                                  color: T.textSecondary,
+                                  fontWeight: 500,
+                                  fontSize: '0.8rem',
+                                  fontFamily: T.fontSans,
+                                }}
                               >
                                 {article.author}
                               </Typography>
                             </Box>
 
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                            <Box
+                              sx={{ display: 'flex', alignItems: 'center', gap: 0.4 }}
+                            >
                               <IconButton
                                 size="small"
                                 onClick={() => handleLike(article.id)}
+                                aria-label="J'aime"
                                 sx={{
                                   color: likedArticles[article.id]
                                     ? T.danger
                                     : T.textMuted,
                                   p: 0.6,
+                                  '&:hover': { color: T.danger },
                                 }}
                               >
                                 {likedArticles[article.id] ? (
@@ -819,8 +1001,13 @@ const EleganceTimesOnline = () => {
                                 )}
                               </IconButton>
                               <Typography
-                                variant="caption"
-                                sx={{ color: T.textMuted, mr: 1 }}
+                                sx={{
+                                  color: T.textMuted,
+                                  fontSize: '0.76rem',
+                                  mr: 0.8,
+                                  fontFamily: T.fontSans,
+                                  minWidth: 16,
+                                }}
                               >
                                 {article.likes +
                                   (likedArticles[article.id] ? 1 : 0)}
@@ -829,11 +1016,13 @@ const EleganceTimesOnline = () => {
                               <IconButton
                                 size="small"
                                 onClick={() => handleBookmark(article.id)}
+                                aria-label="Sauvegarder"
                                 sx={{
                                   color: bookmarkedArticles[article.id]
-                                    ? T.dark
+                                    ? T.gold
                                     : T.textMuted,
                                   p: 0.6,
+                                  '&:hover': { color: T.gold },
                                 }}
                               >
                                 {bookmarkedArticles[article.id] ? (
@@ -867,19 +1056,23 @@ const EleganceTimesOnline = () => {
                   variant="outlined"
                   onClick={() => setCurrentPage((p) => Math.max(0, p - 1))}
                   disabled={currentPage === 0}
-                  startIcon={<ArrowBack sx={{ fontSize: 17 }} />}
+                  startIcon={<ArrowBack sx={{ fontSize: 16 }} />}
                   sx={{
-                    borderRadius: 50,
-                    borderColor: T.border,
-                    color: T.dark,
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    px: 2.5,
-                    py: 1,
+                    borderRadius: 2,
+                    borderColor: T.borderStrong,
+                    color: T.textPrimary,
+                    textTransform: 'uppercase',
+                    fontWeight: 700,
+                    fontSize: '0.72rem',
+                    letterSpacing: 1.5,
+                    px: 2.8,
+                    py: 1.1,
+                    fontFamily: T.fontSans,
+                    transition: 'all 0.3s ease',
                     '&:hover': {
-                      borderColor: T.accent,
-                      color: T.accent,
-                      bgcolor: T.accentSoft,
+                      borderColor: T.gold,
+                      color: T.gold,
+                      bgcolor: T.goldSoft,
                     },
                     '&.Mui-disabled': {
                       borderColor: T.border,
@@ -891,8 +1084,14 @@ const EleganceTimesOnline = () => {
                 </Button>
 
                 <Typography
-                  variant="body2"
-                  sx={{ color: T.textMuted, fontWeight: 500, minWidth: 50, textAlign: 'center' }}
+                  sx={{
+                    color: T.textMuted,
+                    fontWeight: 600,
+                    minWidth: 56,
+                    textAlign: 'center',
+                    fontFamily: T.fontSans,
+                    fontSize: '0.9rem',
+                  }}
                 >
                   {currentPage + 1} / {totalPages}
                 </Typography>
@@ -902,20 +1101,24 @@ const EleganceTimesOnline = () => {
                   onClick={() =>
                     setCurrentPage((p) => Math.min(totalPages - 1, p + 1))
                   }
-                  disabled={currentPage === totalPages - 1}
-                  endIcon={<ArrowForward sx={{ fontSize: 17 }} />}
+                  disabled={currentPage >= totalPages - 1}
+                  endIcon={<ArrowForward sx={{ fontSize: 16 }} />}
                   sx={{
-                    borderRadius: 50,
-                    borderColor: T.border,
-                    color: T.dark,
-                    textTransform: 'none',
-                    fontWeight: 600,
-                    px: 2.5,
-                    py: 1,
+                    borderRadius: 2,
+                    borderColor: T.borderStrong,
+                    color: T.textPrimary,
+                    textTransform: 'uppercase',
+                    fontWeight: 700,
+                    fontSize: '0.72rem',
+                    letterSpacing: 1.5,
+                    px: 2.8,
+                    py: 1.1,
+                    fontFamily: T.fontSans,
+                    transition: 'all 0.3s ease',
                     '&:hover': {
-                      borderColor: T.accent,
-                      color: T.accent,
-                      bgcolor: T.accentSoft,
+                      borderColor: T.gold,
+                      color: T.gold,
+                      bgcolor: T.goldSoft,
                     },
                     '&.Mui-disabled': {
                       borderColor: T.border,
@@ -929,36 +1132,36 @@ const EleganceTimesOnline = () => {
             )}
           </Grid>
 
-          {/* ─── SIDEBAR ──────────────────────────────── */}
+          {/* ─── SIDEBAR ─────────────────────────────────────── */}
           <Grid size={{ xs: 12, md: 4 }}>
             {/* About */}
             <Paper
               elevation={0}
               sx={{
-                p: 3.5,
+                p: 3.8,
                 mb: 3.5,
-                borderRadius: 3,
+                borderRadius: 2.5,
                 textAlign: 'center',
-                backgroundColor: T.surface,
+                bgcolor: T.surface,
                 border: `1px solid ${T.border}`,
               }}
             >
               <Avatar
                 sx={{
-                  width: 84,
-                  height: 84,
+                  width: 88,
+                  height: 88,
                   mx: 'auto',
-                  mb: 2.25,
-                  backgroundColor: T.dark,
-                  border: `2px solid ${T.accent}`,
+                  mb: 2.4,
+                  bgcolor: T.ink,
+                  border: `2px solid ${T.gold}`,
                 }}
               >
                 <Typography
                   sx={{
-                    fontSize: '2.1rem',
+                    fontSize: '2.2rem',
                     fontWeight: 300,
-                    fontFamily: '"Playfair Display", serif',
-                    color: T.accent,
+                    fontFamily: T.fontSerif,
+                    color: T.gold,
                   }}
                 >
                   E
@@ -966,18 +1169,24 @@ const EleganceTimesOnline = () => {
               </Avatar>
               <Typography
                 sx={{
-                  fontFamily: '"Playfair Display", serif',
-                  fontSize: '1.3rem',
-                  fontWeight: 600,
+                  fontFamily: T.fontSerif,
+                  fontSize: '1.35rem',
+                  fontWeight: 500,
                   color: T.textPrimary,
-                  mb: 1.25,
+                  mb: 1.3,
                 }}
               >
                 Elegance Times
               </Typography>
               <Typography
-                variant="body2"
-                sx={{ color: T.textSecondary, lineHeight: 1.75, mb: 2.5 }}
+                sx={{
+                  color: T.textSecondary,
+                  lineHeight: 1.75,
+                  mb: 2.8,
+                  fontSize: '0.9rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
+                }}
               >
                 Votre magazine de mode et d'élégance. Découvrez les tendances,
                 les conseils et l'inspiration pour un style raffiné.
@@ -986,24 +1195,26 @@ const EleganceTimesOnline = () => {
                 sx={{
                   display: 'flex',
                   justifyContent: 'center',
-                  gap: 1.25,
+                  gap: 1.2,
                 }}
               >
                 {[Facebook, Twitter, Instagram, YouTube].map((Icon, i) => (
                   <IconButton
                     key={i}
                     size="small"
+                    aria-label="Réseau social"
                     sx={{
-                      color: T.dark,
+                      color: T.ink,
                       border: `1px solid ${T.border}`,
-                      borderRadius: 2,
-                      width: 38,
-                      height: 38,
-                      transition: 'all 0.25s',
+                      borderRadius: 1.5,
+                      width: 40,
+                      height: 40,
+                      transition: 'all 0.3s ease',
                       '&:hover': {
-                        borderColor: T.accent,
-                        color: T.accent,
-                        bgcolor: T.accentSoft,
+                        borderColor: T.gold,
+                        color: T.gold,
+                        bgcolor: T.goldSoft,
+                        transform: 'translateY(-2px)',
                       },
                     }}
                   >
@@ -1019,18 +1230,18 @@ const EleganceTimesOnline = () => {
               sx={{
                 p: 3.5,
                 mb: 3.5,
-                borderRadius: 3,
-                backgroundColor: T.surface,
+                borderRadius: 2.5,
+                bgcolor: T.surface,
                 border: `1px solid ${T.border}`,
               }}
             >
               <Typography
                 sx={{
-                  fontFamily: '"Playfair Display", serif',
-                  fontSize: '1.25rem',
-                  fontWeight: 600,
+                  fontFamily: T.fontSerif,
+                  fontSize: '1.28rem',
+                  fontWeight: 500,
                   color: T.textPrimary,
-                  mb: 2.5,
+                  mb: 2.8,
                 }}
               >
                 Articles populaires
@@ -1044,8 +1255,14 @@ const EleganceTimesOnline = () => {
                       gap: 2,
                       alignItems: 'flex-start',
                       cursor: 'pointer',
-                      transition: 'opacity 0.2s',
-                      '&:hover': { opacity: 0.85 },
+                      transition: 'all 0.25s ease',
+                      borderRadius: 1.5,
+                      p: 0.5,
+                      mx: -0.5,
+                      '&:hover': {
+                        bgcolor: T.goldSoft,
+                        '& img': { transform: 'scale(1.04)' },
+                      },
                     }}
                   >
                     <Box
@@ -1054,15 +1271,16 @@ const EleganceTimesOnline = () => {
                       alt={article.title}
                       onError={handleImageError}
                       sx={{
-                        width: 72,
-                        height: 72,
-                        borderRadius: 2,
+                        width: 76,
+                        height: 76,
+                        borderRadius: 1.5,
                         objectFit: 'cover',
                         flexShrink: 0,
-                        backgroundColor: '#F3F2EF',
+                        bgcolor: T.ivoryDeep,
+                        transition: 'transform 0.35s ease',
                       }}
                     />
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <Box sx={{ flex: 1, minWidth: 0, pt: 0.3 }}>
                       <Typography
                         sx={{
                           fontWeight: 600,
@@ -1073,21 +1291,26 @@ const EleganceTimesOnline = () => {
                           overflow: 'hidden',
                           fontSize: '0.88rem',
                           lineHeight: 1.4,
-                          mb: 0.5,
+                          mb: 0.6,
+                          fontFamily: T.fontSans,
                         }}
                       >
                         {article.title}
                       </Typography>
                       <Typography
-                        variant="caption"
-                        sx={{ color: T.textMuted, fontWeight: 500 }}
+                        sx={{
+                          color: T.textMuted,
+                          fontWeight: 500,
+                          fontSize: '0.72rem',
+                          fontFamily: T.fontSans,
+                        }}
                       >
                         {article.date}
                       </Typography>
                     </Box>
                   </Box>
                   {idx < ARTICLES_POPULAIRES.length - 1 && (
-                    <Divider sx={{ my: 2.25, borderColor: T.border }} />
+                    <Divider sx={{ my: 2.2, borderColor: T.border }} />
                   )}
                 </Box>
               ))}
@@ -1096,11 +1319,13 @@ const EleganceTimesOnline = () => {
             {/* Newsletter */}
             <Paper
               elevation={0}
+              component="form"
+              onSubmit={handleNewsletter}
               sx={{
                 p: 3.5,
-                borderRadius: 3,
-                backgroundColor: T.dark,
-                color: '#FFF',
+                borderRadius: 2.5,
+                bgcolor: T.ink,
+                color: '#fff',
                 position: 'relative',
                 overflow: 'hidden',
               }}
@@ -1108,74 +1333,92 @@ const EleganceTimesOnline = () => {
               <Box
                 sx={{
                   position: 'absolute',
-                  top: -40,
-                  right: -40,
-                  width: 120,
-                  height: 120,
+                  top: -48,
+                  right: -48,
+                  width: 140,
+                  height: 140,
                   borderRadius: '50%',
-                  bgcolor: alpha(T.accent, 0.08),
+                  bgcolor: alpha(T.gold, 0.1),
                 }}
               />
               <Typography
                 sx={{
-                  fontFamily: '"Playfair Display", serif',
-                  fontSize: '1.3rem',
-                  fontWeight: 600,
-                  mb: 1.25,
+                  fontFamily: T.fontSerif,
+                  fontSize: '1.35rem',
+                  fontWeight: 500,
+                  mb: 1.3,
                   position: 'relative',
                 }}
               >
                 Newsletter
               </Typography>
               <Typography
-                variant="body2"
                 sx={{
-                  color: alpha('#FFFFFF', 0.7),
-                  mb: 2.5,
-                  lineHeight: 1.6,
+                  color: alpha('#fff', 0.68),
+                  mb: 2.6,
+                  lineHeight: 1.65,
+                  fontSize: '0.9rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
                   position: 'relative',
                 }}
               >
                 Recevez nos articles et actualités chaque semaine.
               </Typography>
-              <Box sx={{ display: 'flex', gap: 1.25, position: 'relative' }}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 1.2,
+                  position: 'relative',
+                  flexDirection: { xs: 'column', sm: 'row' },
+                }}
+              >
                 <TextField
                   placeholder="Votre email"
                   size="small"
                   fullWidth
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  inputProps={{ 'aria-label': 'Email newsletter' }}
                   sx={{
                     '& .MuiOutlinedInput-root': {
-                      backgroundColor: alpha('#FFFFFF', 0.08),
-                      borderRadius: 2,
+                      bgcolor: alpha('#fff', 0.08),
+                      borderRadius: 1.5,
                       '& input': {
-                        color: '#FFF',
+                        color: '#fff',
                         fontSize: '0.9rem',
+                        fontFamily: T.fontSans,
                       },
                       '& fieldset': {
-                        borderColor: alpha('#FFFFFF', 0.15),
+                        borderColor: alpha('#fff', 0.15),
                       },
                       '&:hover fieldset': {
-                        borderColor: alpha(T.accent, 0.5),
+                        borderColor: alpha(T.gold, 0.5),
                       },
                       '&.Mui-focused fieldset': {
-                        borderColor: T.accent,
+                        borderColor: T.gold,
                       },
                     },
                   }}
                 />
                 <Button
+                  type="submit"
                   variant="contained"
                   sx={{
-                    bgcolor: T.accent,
-                    color: T.dark,
-                    borderRadius: 2,
-                    textTransform: 'none',
+                    bgcolor: T.gold,
+                    color: T.ink,
+                    borderRadius: 1.5,
+                    textTransform: 'uppercase',
                     fontWeight: 700,
-                    px: 2.5,
-                    minWidth: 64,
+                    fontSize: '0.72rem',
+                    letterSpacing: 1.5,
+                    px: 2.8,
+                    minWidth: { xs: '100%', sm: 72 },
+                    fontFamily: T.fontSans,
                     boxShadow: 'none',
                     '&:hover': {
-                      bgcolor: T.accentHover,
+                      bgcolor: T.goldDeep,
                       boxShadow: 'none',
                     },
                   }}
@@ -1188,14 +1431,14 @@ const EleganceTimesOnline = () => {
         </Grid>
       </Container>
 
-      {/* ─── FOOTER ───────────────────────────────────── */}
+      {/* ─── FOOTER ───────────────────────────────────────────── */}
       <Box
         sx={{
-          backgroundColor: T.dark,
-          color: alpha('#FFFFFF', 0.7),
-          py: 6,
+          bgcolor: T.ink,
+          color: alpha('#fff', 0.7),
+          py: 6.5,
           mt: 6,
-          borderTop: `1px solid ${alpha('#FFFFFF', 0.06)}`,
+          borderTop: `1px solid ${alpha('#fff', 0.06)}`,
         }}
       >
         <Container maxWidth="lg">
@@ -1203,39 +1446,64 @@ const EleganceTimesOnline = () => {
             <Grid size={{ xs: 12, md: 4 }}>
               <Typography
                 sx={{
-                  fontFamily: '"Playfair Display", serif',
-                  fontSize: '1.6rem',
-                  color: '#FFF',
-                  fontWeight: 300,
-                  mb: 1.5,
+                  fontFamily: T.fontSerif,
+                  fontSize: '1.65rem',
+                  color: '#fff',
+                  fontWeight: 400,
+                  mb: 1.6,
                 }}
               >
                 Elegance Times
               </Typography>
-              <Typography variant="body2" sx={{ lineHeight: 1.8, maxWidth: 280 }}>
+              <Typography
+                sx={{
+                  lineHeight: 1.8,
+                  maxWidth: 280,
+                  fontSize: '0.9rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
+                }}
+              >
                 L'excellence de la mode et de l'élégance au quotidien.
               </Typography>
             </Grid>
 
             <Grid size={{ xs: 6, md: 2 }}>
               <Typography
-                variant="subtitle2"
-                sx={{ color: '#FFF', fontWeight: 600, mb: 1.75, letterSpacing: 0.5 }}
+                sx={{
+                  color: '#fff',
+                  fontWeight: 700,
+                  mb: 1.8,
+                  letterSpacing: 0.8,
+                  fontSize: '0.82rem',
+                  textTransform: 'uppercase',
+                  fontFamily: T.fontSans,
+                }}
               >
                 Catégories
               </Typography>
-              <Stack spacing={1}>
+              <Stack spacing={1.1}>
                 {['Mode', 'Tendances', 'Accessoires', 'Conseils'].map((c) => (
                   <Typography
                     key={c}
-                    variant="body2"
-                    component="a"
-                    href="#"
+                    component="button"
+                    onClick={() => {
+                      setSelectedCategory(c);
+                      setCurrentPage(0);
+                      window.scrollTo({ top: 0, behavior: 'smooth' });
+                    }}
                     sx={{
-                      color: alpha('#FFFFFF', 0.55),
+                      color: alpha('#fff', 0.55),
                       textDecoration: 'none',
                       transition: 'color 0.2s',
-                      '&:hover': { color: T.accent },
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      p: 0,
+                      fontSize: '0.88rem',
+                      fontFamily: T.fontSans,
+                      '&:hover': { color: T.gold },
                     }}
                   >
                     {c}
@@ -1246,31 +1514,39 @@ const EleganceTimesOnline = () => {
 
             <Grid size={{ xs: 6, md: 2 }}>
               <Typography
-                variant="subtitle2"
-                sx={{ color: '#FFF', fontWeight: 600, mb: 1.75, letterSpacing: 0.5 }}
+                sx={{
+                  color: '#fff',
+                  fontWeight: 700,
+                  mb: 1.8,
+                  letterSpacing: 0.8,
+                  fontSize: '0.82rem',
+                  textTransform: 'uppercase',
+                  fontFamily: T.fontSans,
+                }}
               >
                 Liens
               </Typography>
-              <Stack spacing={1}>
+              <Stack spacing={1.1}>
                 {[
-                  'À propos',
-                  'Contact',
-                  'Mentions légales',
-                  'Politique de confidentialité',
+                  { label: 'À propos', to: '/about' },
+                  { label: 'Contact', to: '/contact' },
+                  { label: 'Mentions légales', to: '/mentions-legales' },
+                  { label: 'Confidentialité', to: '/privacy' },
                 ].map((l) => (
                   <Typography
-                    key={l}
-                    variant="body2"
-                    component="a"
-                    href="#"
+                    key={l.label}
+                    component={Link}
+                    to={l.to}
                     sx={{
-                      color: alpha('#FFFFFF', 0.55),
+                      color: alpha('#fff', 0.55),
                       textDecoration: 'none',
                       transition: 'color 0.2s',
-                      '&:hover': { color: T.accent },
+                      fontSize: '0.88rem',
+                      fontFamily: T.fontSans,
+                      '&:hover': { color: T.gold },
                     }}
                   >
-                    {l}
+                    {l.label}
                   </Typography>
                 ))}
               </Stack>
@@ -1278,43 +1554,77 @@ const EleganceTimesOnline = () => {
 
             <Grid size={{ xs: 12, md: 4 }}>
               <Typography
-                variant="subtitle2"
-                sx={{ color: '#FFF', fontWeight: 600, mb: 1.75, letterSpacing: 0.5 }}
+                sx={{
+                  color: '#fff',
+                  fontWeight: 700,
+                  mb: 1.8,
+                  letterSpacing: 0.8,
+                  fontSize: '0.82rem',
+                  textTransform: 'uppercase',
+                  fontFamily: T.fontSans,
+                }}
               >
                 Contact
               </Typography>
               <Typography
-                variant="body2"
                 sx={{
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 1.25,
-                  mb: 1,
+                  gap: 1.2,
+                  mb: 1.1,
+                  fontSize: '0.9rem',
+                  fontFamily: T.fontSans,
                 }}
               >
-                <Email sx={{ fontSize: 17, color: T.accent }} />
+                <Email sx={{ fontSize: 17, color: T.gold }} />
                 contact@elegancetimes.com
               </Typography>
-              <Typography variant="body2">Abidjan, Côte d'Ivoire</Typography>
+              <Typography
+                sx={{
+                  fontSize: '0.9rem',
+                  fontFamily: T.fontSans,
+                }}
+              >
+                Abidjan, Côte d'Ivoire
+              </Typography>
             </Grid>
           </Grid>
 
-          <Divider
-            sx={{ my: 4, borderColor: alpha('#FFFFFF', 0.08) }}
-          />
+          <Divider sx={{ my: 4.5, borderColor: alpha('#fff', 0.08) }} />
 
           <Typography
-            variant="body2"
             sx={{
               textAlign: 'center',
-              color: alpha('#FFFFFF', 0.4),
+              color: alpha('#fff', 0.4),
               fontSize: '0.82rem',
+              fontFamily: T.fontSans,
             }}
           >
             © 2024–2026 Elegance Times. Tous droits réservés.
           </Typography>
         </Container>
       </Box>
+
+      {/* Snackbar feedback */}
+      <Snackbar
+        open={snack.open}
+        autoHideDuration={2800}
+        onClose={() => setSnack((s) => ({ ...s, open: false }))}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={() => setSnack((s) => ({ ...s, open: false }))}
+          severity={snack.severity}
+          sx={{
+            borderRadius: 2,
+            fontFamily: T.fontSans,
+            fontWeight: 500,
+            boxShadow: '0 12px 32px rgba(0,0,0,0.14)',
+          }}
+        >
+          {snack.message}
+        </Alert>
+      </Snackbar>
     </Box>
   );
 };

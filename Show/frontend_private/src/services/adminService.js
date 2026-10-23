@@ -1,10 +1,10 @@
-import { logger } from '../lib/logger';
 // src/services/adminService.js
+import { logger } from '../lib/logger';
 import api from "./api";
 
 export const adminService = {
   // =============================================
-  // DASHBOARD  (route custom backend — garder si définie)
+  // DASHBOARD
   // =============================================
   getDashboardStats: async () => {
     try {
@@ -21,6 +21,11 @@ export const adminService = {
   // =============================================
   getProduits: async (params = {}) => {
     const response = await api.get("/produits/", { params });
+    return response.data;
+  },
+
+  getProduit: async (id) => {
+    const response = await api.get(`/produits/${id}/`);
     return response.data;
   },
 
@@ -109,15 +114,19 @@ export const adminService = {
   // =============================================
   // PARTICIPATIONS ÉVÉNEMENTS
   // =============================================
-  // ⚠️ Corrigé : /admin/participations/ → /participations/
   getParticipantsEvenements: async (params = {}) => {
-    const response = await api.get("/participations/", { params });
-    return response.data;
+    try {
+      const response = await api.get("/admin/participations/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getParticipantsEvenements:", error);
+      throw error;
+    }
   },
 
   getParticipantsByEvenement: async (evenementId) => {
     try {
-      const response = await api.get("/participations/", {
+      const response = await api.get("/admin/participations/", {
         params: { evenement: evenementId },
       });
       return response.data;
@@ -127,19 +136,9 @@ export const adminService = {
     }
   },
 
-  deleteParticipation: async (id) => {
-    try {
-      const response = await api.delete(`/participations/${id}/`);
-      return response.data;
-    } catch (error) {
-      logger.error("❌ Erreur deleteParticipation:", error);
-      throw error;
-    }
-  },
-
   updateParticipation: async (id, data) => {
     try {
-      const response = await api.put(`/participations/${id}/`, data);
+      const response = await api.put(`/admin/participations/${id}/`, data);
       return response.data;
     } catch (error) {
       logger.error("❌ Erreur updateParticipation:", error);
@@ -147,28 +146,12 @@ export const adminService = {
     }
   },
 
-  // =============================================
-  // INSCRIPTIONS FORMATIONS — DELETE
-  // =============================================
-  deleteInscription: async (id) => {
+  deleteParticipation: async (id) => {
     try {
-      const response = await api.delete(`/inscriptions-formation/${id}/`);
+      const response = await api.delete(`/admin/participations/${id}/`);
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur deleteInscription:", error);
-      throw error;
-    }
-  },
-
-  // =============================================
-  // COMMANDES — DELETE
-  // =============================================
-  deleteCommande: async (id) => {
-    try {
-      const response = await api.delete(`/commandes/${id}/`);
-      return response.data;
-    } catch (error) {
-      logger.error(`❌ Erreur deleteCommande(${id}):`, error);
+      logger.error("❌ Erreur deleteParticipation:", error);
       throw error;
     }
   },
@@ -178,6 +161,11 @@ export const adminService = {
   // =============================================
   getFormations: async (params = {}) => {
     const response = await api.get("/formations/", { params });
+    return response.data;
+  },
+
+  getFormationById: async (id) => {
+    const response = await api.get(`/formations/${id}/`);
     return response.data;
   },
 
@@ -214,7 +202,7 @@ export const adminService = {
   // =============================================
   getInscriptionsFormations: async (params = {}) => {
     try {
-      const response = await api.get("/inscriptions-formation/", { params });
+      const response = await api.get("/admin/inscriptions-formation/", { params });
       return response.data;
     } catch (error) {
       logger.error("❌ Erreur getInscriptionsFormations:", error);
@@ -222,10 +210,41 @@ export const adminService = {
     }
   },
 
-  // ✅ VALIDER PAIEMENT (action custom backend)
+  getInscriptionFormationById: async (id) => {
+    try {
+      const response = await api.get(`/admin/inscriptions-formation/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getInscriptionFormationById:", error);
+      throw error;
+    }
+  },
+
+  updateInscriptionFormation: async (id, data) => {
+    try {
+      const response = await api.patch(`/admin/inscriptions-formation/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updateInscriptionFormation:", error);
+      logger.error("📋 Réponse:", error.response?.data);
+      throw error;
+    }
+  },
+
+  deleteInscriptionFormation: async (id) => {
+    try {
+      const response = await api.delete(`/admin/inscriptions-formation/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteInscriptionFormation:", error);
+      throw error;
+    }
+  },
+
+  // Actions custom (validation manuelle, refus, génération de code)
   validerPaiementInscription: async (id) => {
     try {
-      const response = await api.post(`/inscriptions-formation/${id}/valider_paiement/`);
+      const response = await api.post(`/admin/inscriptions-formation/${id}/valider_paiement/`);
       return response.data;
     } catch (error) {
       logger.error("❌ Erreur validerPaiementInscription:", error);
@@ -234,10 +253,9 @@ export const adminService = {
     }
   },
 
-  // ✅ REFUSER (action custom backend)
   refuserInscription: async (id) => {
     try {
-      const response = await api.post(`/inscriptions-formation/${id}/refuser/`);
+      const response = await api.post(`/admin/inscriptions-formation/${id}/refuser/`);
       return response.data;
     } catch (error) {
       logger.error("❌ Erreur refuserInscription:", error);
@@ -246,11 +264,10 @@ export const adminService = {
     }
   },
 
-  // ✅ GÉNÉRER CODE (action custom backend)
   genererCodeAcces: async (inscriptionId, data = {}) => {
     try {
       const response = await api.post(
-        `/inscriptions-formation/${inscriptionId}/generer_code/`,
+        `/admin/inscriptions-formation/${inscriptionId}/generer_code/`,
         data
       );
       return response.data;
@@ -261,105 +278,174 @@ export const adminService = {
     }
   },
 
-  // 🔄 PATCH générique (fallback : notes, etc.)
-  updateInscription: async (id, data) => {
+  // =============================================
+  // CODES D'ACCÈS FORMATIONS (ADMIN)
+  // =============================================
+  getCodesAcces: async (params = {}) => {
     try {
-      const response = await api.patch(`/inscriptions-formation/${id}/`, data);
+      const response = await api.get("/admin/codes-acces/", { params });
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur updateInscription:", error);
-      logger.error("📋 Réponse:", error.response?.data);
+      logger.error("❌ Erreur getCodesAcces:", error);
       throw error;
     }
   },
 
-  deleteInscription: async (id) => {
+  getCodeAccesById: async (id) => {
     try {
-      const response = await api.delete(`/inscriptions-formation/${id}/`);
+      const response = await api.get(`/admin/codes-acces/${id}/`);
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur deleteInscription:", error);
+      logger.error("❌ Erreur getCodeAccesById:", error);
+      throw error;
+    }
+  },
+
+  deleteCodeAcces: async (id) => {
+    try {
+      const response = await api.delete(`/admin/codes-acces/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteCodeAcces:", error);
       throw error;
     }
   },
 
   // =============================================
-  // PAIEMENTS
+  // TRANSACTIONS PAIEMENT (ADMIN)
   // =============================================
-  getPaiements: async (params = {}) => {
+  getTransactions: async (params = {}) => {
     try {
-      const response = await api.get("/paiements/", { params });
+      const response = await api.get("/admin/transactions/", { params });
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur getPaiements:", error);
+      logger.error("❌ Erreur getTransactions:", error);
       throw error;
     }
   },
 
-  validerPaiement: async (id) => {
+  getTransactionById: async (id) => {
     try {
-      const response = await api.post(`/paiements/${id}/valider/`);
+      const response = await api.get(`/admin/transactions/${id}/`);
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur validerPaiement:", error);
+      logger.error("❌ Erreur getTransactionById:", error);
       throw error;
     }
   },
 
-  annulerPaiement: async (id) => {
+  updateTransaction: async (id, data) => {
     try {
-      const response = await api.post(`/paiements/${id}/annuler/`);
+      const response = await api.patch(`/admin/transactions/${id}/`, data);
       return response.data;
     } catch (error) {
-      logger.error("❌ Erreur annulerPaiement:", error);
-      throw error;
-    }
-  },
-
-  rembourserPaiement: async (id) => {
-    try {
-      const response = await api.post(`/paiements/${id}/rembourser/`);
-      return response.data;
-    } catch (error) {
-      logger.error("❌ Erreur rembourserPaiement:", error);
+      logger.error("❌ Erreur updateTransaction:", error);
       throw error;
     }
   },
 
   // =============================================
-  // CLIENTS / UTILISATEURS
+  // CLIENTS (ADMIN)
   // =============================================
   getClients: async (params = {}) => {
-    const response = await api.get("/clients/", { params });
-    return response.data;
+    try {
+      const response = await api.get("/admin/clients/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getClients:", error);
+      throw error;
+    }
   },
 
   getClient: async (id) => {
-    const response = await api.get(`/clients/${id}/`);
-    return response.data;
+    try {
+      const response = await api.get(`/admin/clients/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getClient:", error);
+      throw error;
+    }
   },
 
   createClient: async (data) => {
-    const response = await api.post("/clients/", data);
-    return response.data;
+    try {
+      const response = await api.post("/admin/clients/", data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur createClient:", error);
+      throw error;
+    }
   },
 
   updateClient: async (id, data) => {
-    const response = await api.put(`/clients/${id}/`, data);
-    return response.data;
+    try {
+      const response = await api.put(`/admin/clients/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updateClient:", error);
+      throw error;
+    }
   },
 
   deleteClient: async (id) => {
-    const response = await api.delete(`/clients/${id}/`);
-    return response.data;
+    try {
+      const response = await api.delete(`/admin/clients/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteClient:", error);
+      throw error;
+    }
   },
 
   // =============================================
-  // COMMANDES
+  // RENDEZ-VOUS (ADMIN)
+  // =============================================
+  getRendezVous: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/rendezvous/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getRendezVous:", error);
+      throw error;
+    }
+  },
+
+  getRendezVousById: async (id) => {
+    try {
+      const response = await api.get(`/admin/rendezvous/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getRendezVousById:", error);
+      throw error;
+    }
+  },
+
+  updateRendezVous: async (id, data) => {
+    try {
+      const response = await api.patch(`/admin/rendezvous/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updateRendezVous:", error);
+      throw error;
+    }
+  },
+
+  deleteRendezVous: async (id) => {
+    try {
+      const response = await api.delete(`/admin/rendezvous/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteRendezVous:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // COMMANDES (ADMIN)
   // =============================================
   getCommandes: async (params = {}) => {
     try {
-      const response = await api.get("/commandes/", { params });
+      const response = await api.get("/admin/commandes/", { params });
       return response.data;
     } catch (error) {
       logger.error("❌ Erreur getCommandes:", error);
@@ -369,7 +455,7 @@ export const adminService = {
 
   getCommande: async (id) => {
     try {
-      const response = await api.get(`/commandes/${id}/`);
+      const response = await api.get(`/admin/commandes/${id}/`);
       return response.data;
     } catch (error) {
       logger.error(`❌ Erreur getCommande(${id}):`, error);
@@ -379,17 +465,17 @@ export const adminService = {
 
   getCommandeDetails: async (commandeId) => {
     try {
-      const response = await api.get(`/commandes/${commandeId}/`);
+      const response = await api.get(`/admin/commandes/${commandeId}/`);
       return response.data;
     } catch (error) {
-      logger.error("Erreur récupération détails commande:", error);
+      logger.error("❌ Erreur getCommandeDetails:", error);
       throw error;
     }
   },
 
   updateCommande: async (id, data) => {
     try {
-      const response = await api.patch(`/commandes/${id}/`, data);
+      const response = await api.patch(`/admin/commandes/${id}/`, data);
       return response.data;
     } catch (error) {
       logger.error(`❌ Erreur updateCommande(${id}):`, error);
@@ -397,22 +483,58 @@ export const adminService = {
     }
   },
 
+  deleteCommande: async (id) => {
+    try {
+      const response = await api.delete(`/admin/commandes/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error(`❌ Erreur deleteCommande(${id}):`, error);
+      throw error;
+    }
+  },
+
   // =============================================
-  // INSCRIPTIONS RELOOKING
+  // INSCRIPTIONS RELOOKING (ADMIN)
   // =============================================
   getInscriptionsRelooking: async (params = {}) => {
-    const response = await api.get("/inscriptions-relooking/", { params });
-    return response.data;
+    try {
+      const response = await api.get("/admin/inscriptions-relooking/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getInscriptionsRelooking:", error);
+      throw error;
+    }
   },
 
   getInscriptionRelookingById: async (id) => {
-    const response = await api.get(`/inscriptions-relooking/${id}/`);
-    return response.data;
+    try {
+      const response = await api.get(`/admin/inscriptions-relooking/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getInscriptionRelookingById:", error);
+      throw error;
+    }
   },
 
   updateInscriptionRelooking: async (id, data) => {
-    const response = await api.patch(`/inscriptions-relooking/${id}/`, data);
-    return response.data;
+    try {
+      const response = await api.patch(`/admin/inscriptions-relooking/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updateInscriptionRelooking:", error);
+      logger.error("📋 Réponse:", error.response?.data);
+      throw error;
+    }
+  },
+
+  deleteInscriptionRelooking: async (id) => {
+    try {
+      const response = await api.delete(`/admin/inscriptions-relooking/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteInscriptionRelooking:", error);
+      throw error;
+    }
   },
 
   // =============================================
@@ -508,34 +630,209 @@ export const adminService = {
   },
 
   // =============================================
+  // AVIS PRODUITS (ADMIN)
+  // =============================================
+  getAvisProduits: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/avis-produits/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getAvisProduits:", error);
+      throw error;
+    }
+  },
+
+  approuverAvis: async (id, approuve = true) => {
+    try {
+      const response = await api.patch(`/admin/avis-produits/${id}/`, {
+        est_approuve: approuve,
+      });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur approuverAvis:", error);
+      throw error;
+    }
+  },
+
+  deleteAvis: async (id) => {
+    try {
+      const response = await api.delete(`/admin/avis-produits/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteAvis:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // PROMOTIONS (ADMIN)
+  // =============================================
+  getPromotions: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/promotions/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getPromotions:", error);
+      throw error;
+    }
+  },
+
+  createPromotion: async (data) => {
+    try {
+      const response = await api.post("/admin/promotions/", data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur createPromotion:", error);
+      throw error;
+    }
+  },
+
+  updatePromotion: async (id, data) => {
+    try {
+      const response = await api.put(`/admin/promotions/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updatePromotion:", error);
+      throw error;
+    }
+  },
+
+  deletePromotion: async (id) => {
+    try {
+      const response = await api.delete(`/admin/promotions/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deletePromotion:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // WISHLISTS (ADMIN)
+  // =============================================
+  getWishlists: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/wishlists/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getWishlists:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // CONTACTS (ADMIN)
+  // =============================================
+  getContacts: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/contacts/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getContacts:", error);
+      throw error;
+    }
+  },
+
+  updateContact: async (id, data) => {
+    try {
+      const response = await api.patch(`/admin/contacts/${id}/`, data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur updateContact:", error);
+      throw error;
+    }
+  },
+
+  deleteContact: async (id) => {
+    try {
+      const response = await api.delete(`/admin/contacts/${id}/`);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur deleteContact:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // NOTIFICATIONS (ADMIN)
+  // =============================================
+  getNotifications: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/notifications/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getNotifications:", error);
+      throw error;
+    }
+  },
+
+  createNotification: async (data) => {
+    try {
+      const response = await api.post("/admin/notifications/", data);
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur createNotification:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
+  // PANIERS (ADMIN)
+  // =============================================
+  getPaniers: async (params = {}) => {
+    try {
+      const response = await api.get("/admin/paniers/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getPaniers:", error);
+      throw error;
+    }
+  },
+
+  // =============================================
   // PARAMÈTRES / CONFIGURATION
   // =============================================
   getSiteSettings: async () => {
-    const response = await api.get("/site-settings/");
+    const response = await api.get("/admin/site-settings/");
     return response.data;
   },
 
-  updateSiteSettings: async (data) => {
-    const response = await api.put("/site-settings/", data);
+  updateSiteSettings: async (id, data) => {
+    const response = await api.put(`/admin/site-settings/${id}/`, data);
     return response.data;
   },
 
-  getMoyensPaiement: async () => {
-    const response = await api.get("/moyens-paiement/");
+  getMoyensPaiement: async (params = {}) => {
+    const response = await api.get("/admin/moyens-paiement/", { params });
     return response.data;
   },
 
-  updateMoyensPaiement: async (id, data) => {
-    const response = await api.put(`/moyens-paiement/${id}/`, data);
+  createMoyenPaiement: async (data) => {
+    const response = await api.post("/admin/moyens-paiement/", data);
+    return response.data;
+  },
+
+  updateMoyenPaiement: async (id, data) => {
+    const response = await api.put(`/admin/moyens-paiement/${id}/`, data);
+    return response.data;
+  },
+
+  deleteMoyenPaiement: async (id) => {
+    const response = await api.delete(`/admin/moyens-paiement/${id}/`);
     return response.data;
   },
 
   // =============================================
-  // LOGS (route custom — à garder si backend la définit ainsi)
+  // LOGS ADMIN
   // =============================================
   getLogs: async (params = {}) => {
-    const response = await api.get("/admin/admin-logs/", { params });
-    return response.data;
+    try {
+      const response = await api.get("/admin/admin-logs/", { params });
+      return response.data;
+    } catch (error) {
+      logger.error("❌ Erreur getLogs:", error);
+      throw error;
+    }
   },
 };
 
