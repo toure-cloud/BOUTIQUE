@@ -20,6 +20,7 @@ import ParticipantsEvenements from "./pages/Admin/Evenements/ParticipantsEveneme
 import CommandesList from "./pages/Admin/Commandes/CommandesList";
 import InscriptionsFormations from "./pages/Admin/Formations/InscriptionsFormations"; // ✅ AJOUTER CET IMPORT
 import "./index.css";
+import ModifierProduit from "./pages/Admin/Produits/ModifierProduit";
 
 // Composant de redirection intelligente
 const HomeRedirect = () => {
@@ -88,6 +89,7 @@ const App = () => {
               </ProtectedRoute>
             }
           />
+          <Route path="/admin/produits/modifier/:id" element={<ModifierProduit />} />
           <Route
             path="/admin/participants-evenements"
             element={

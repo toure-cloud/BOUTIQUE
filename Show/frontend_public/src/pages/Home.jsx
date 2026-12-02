@@ -643,11 +643,11 @@ const Home = () => {
             bgcolor: T.ivoryDeep,
           }}
         >
-          {product.image_principale ? (
+          {product.image_url || product.image_principale ? (
             <Box
               component="img"
               className="product-img"
-              src={getMediaUrl(product.image_principale)}
+              src={getMediaUrl(product.image_url || product.image_principale)}
               alt={product.nom}
               onError={(e) => {
                 e.target.style.display = 'none';

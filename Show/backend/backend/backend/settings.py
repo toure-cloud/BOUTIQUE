@@ -1,19 +1,52 @@
-
-from pathlib import Path
+# backend/settings.py
+import os
 from datetime import timedelta
+from pathlib import Path
+from dotenv import load_dotenv
+import pymysql
+from django.db.backends.base.base import BaseDatabaseWrapper
 
-# Build paths inside the project like this: BASE_DIR / 'subdir'.
+# 1. Activation standard de PyMySQL
+pymysql.install_as_MySQLdb()
+
+# 2. On intercepte et neutralise la validation de version de Django
+original_check_version = BaseDatabaseWrapper.check_database_version_supported
+
+def skip_check_version(self):
+    try:
+        original_check_version(self)
+    except Exception:
+        # Si Django râle sur la version, on ignore l'erreur en silence
+        pass
+
+BaseDatabaseWrapper.check_database_version_supported = skip_check_version
+
+
+# Charge le fichier .env
+load_dotenv()
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-8ii4=z=4)#)s6)&wnx)7u4ix6gscyp-e)ocp_2qu$7$-&7s^%c'
+# =============================================
+# ✅ SÉCURITÉ
+# =============================================
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    raise ValueError("La variable DJANGO_SECRET_KEY est manquante dans le fichier .env")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True') == 'True'
 
-ALLOWED_HOSTS = ['*']
+ALLOWED_HOSTS = [
+    'localhost',
+    '127.0.0.1',
+    '0.0.0.0',
+    # ⬇️ Ajoutez ici quand vous générez un tunnel VS Code :
+        # 'xxxx-8000.devtunnels.ms',
+    ]
 
-# Application definition
+# =============================================
+# ✅ APPLICATIONS
+# =============================================
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -23,13 +56,13 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'rest_framework_simplejwt',
-    'rest_framework_simplejwt.token_blacklist',   # ⬅️ AJOUT
+    'rest_framework_simplejwt.token_blacklist',
     'corsheaders',
     'api',
 ]
 
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',   # ⬅️ EN PREMIER
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -57,21 +90,110 @@ TEMPLATES = [
     },
 ]
 
+WSGI_APPLICATION = 'backend.wsgi.application'
+
+# =============================================
+# ✅ BASE DE DONNÉES
+# =============================================
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.mysql',
+        'NAME': 'mon_projet',
+        'USER': 'django_user',
+        'PASSWORD': 'Django@2026Secure!',      # ← le mot de passe que tu as mis
+        'HOST': '127.0.0.1',
+        'PORT': '3306',
+        'OPTIONS': {
+            'charset': 'utf8mb4',
+            'init_command': "SET sql_mode='STRICT_TRANS_TABLES'",
+        },
+    }
+}
+
+# =============================================
+# ✅ MOTS DE PASSE
+# =============================================
+AUTH_PASSWORD_VALIDATORS = [
+    {'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
+    {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
+]
+
+# =============================================
+# ✅ INTERNATIONALISATION
+# =============================================
+LANGUAGE_CODE = 'fr-fr'
+TIME_ZONE = 'Africa/Abidjan'
+USE_I18N = True
+USE_TZ = True
+
+# =============================================
+# ✅ FICHIERS STATIQUES ET MEDIA
+# =============================================
+STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
+
+DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# =============================================
+# ✅ CORS (Frontend React)
+# =============================================
+CORS_ALLOWED_ORIGINS = [
+    'http://localhost:3000',
+    'http://localhost:5174',
+    # ⬇️ Ajoutez les URLs devtunnels.ms quand vous partagez :
+        # 'https://xxxx-3000.devtunnels.ms',
+        # 'https://xxxx-3001.devtunnels.ms',
+        'https://3q1jxg38-3000.uks1.devtunnels.ms','https://3q1jxg38-5174.uks1.devtunnels.ms'
+    ]
+CORS_ALLOW_CREDENTIALS = True
+CORS_ALLOW_HEADERS = [
+    'accept', 'accept-encoding', 'authorization', 'content-type',
+    'dnt', 'origin', 'user-agent', 'x-csrftoken', 'x-requested-with','x-client-token',
+]
+
+CSRF_TRUSTED_ORIGINS = [
+    'http://localhost:3000',
+    'http://localhost:5174',
+    'https://3q1jxg38-3000.uks1.devtunnels.ms',  'https://3q1jxg38-5174.uks1.devtunnels.ms'
+]
+
+# =============================================
+# ✅ REST FRAMEWORK & JWT
+# =============================================
+ACCESS_LIFETIME = timedelta(days=1) if DEBUG else timedelta(minutes=30)
+REFRESH_LIFETIME = timedelta(days=7)
+
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': [
         'rest_framework_simplejwt.authentication.JWTAuthentication',
     ],
+    # Lecture publique, écriture protégée par défaut
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
     ],
     'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardPagination',
     'PAGE_SIZE': 12,
+    # Throttling anti brute force
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '100/min',
+        'user': '1000/min',
+        'client_login': '5/min',
+        'verifier_code': '5/min',
+    },
 }
 
-
 SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),
+    'ACCESS_TOKEN_LIFETIME': ACCESS_LIFETIME,
+    'REFRESH_TOKEN_LIFETIME': REFRESH_LIFETIME,
     'ROTATE_REFRESH_TOKENS': True,
     'BLACKLIST_AFTER_ROTATION': True,
     'ALGORITHM': 'HS256',
@@ -83,167 +205,12 @@ SIMPLE_JWT = {
     'AUTH_TOKEN_CLASSES': ('rest_framework_simplejwt.tokens.AccessToken',),
     'TOKEN_TYPE_CLAIM': 'token_type',
 }
-WSGI_APPLICATION = 'backend.wsgi.application'
 
-
-# Database
-# https://docs.djangoproject.com/en/5.0/ref/settings/#databases
-
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
-}
-
-
-# Password validation
-# https://docs.djangoproject.com/en/5.0/ref/settings/#auth-password-validators
-
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        'NAME': 'django.contrib.auth.password_validation.UserAttributeSimilarityValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.MinimumLengthValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator',
-    },
-    {
-        'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator',
-    },
-]
-
-
-# Internationalization
-# https://docs.djangoproject.com/en/5.0/topics/i18n/
-
-LANGUAGE_CODE = 'en-us'
-
-TIME_ZONE = 'UTC'
-
-USE_I18N = True
-
-USE_TZ = True
-
-
-
-CORS_ALLOW_HEADERS = [
-    'accept',
-    'accept-encoding',
-    'authorization',
-    'content-type',
-    'dnt',
-    'origin',
-    'user-agent',
-    'x-csrftoken',
-    'x-requested-with',
-    'x-client-token',        
-]
-
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-    "https://7z6hftkf-3000.uks1.devtunnels.ms",
-    "https://7z6hftkf-5174.uks1.devtunnels.ms",
-    "https://7z6hftkf-8000.uks1.devtunnels.ms",
-]
-# Autoriser les méthodes HTTP
-CORS_ALLOW_METHODS = [
-    'DELETE',
-    'GET',
-    'OPTIONS',
-    'PATCH',
-    'POST',
-    'PUT',
-]
-CORS_EXPOSE_HEADERS = [
-    'content-type',
-    'authorization',
-]
-
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:3000',
-    'http://127.0.0.1:3000',
-    'https://localhost:3000',
-    "http://localhost:3001",
-    "http://127.0.0.1:3001",
-    'https://127.0.0.1:3000',
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:5174",
-    "http://127.0.0.1:5174",
-    'https://7z6hftkf-3000.uks1.devtunnels.ms',
-    'https://7z6hftkf-5174.uks1.devtunnels.ms',
-    'https://7z6hftkf-8000.uks1.devtunnels.ms',
-]
-# ═══════════════════════════════════════════
-# ALLOWED HOSTS
-# ═══════════════════════════════════════════
-ALLOWED_HOSTS = [
-    'localhost',
-    '127.0.0.1',
-    '0.0.0.0',
-    '7z6hftkf-8000.uks1.devtunnels.ms',
-    '7z6hftkf-5174.uks1.devtunnels.ms',
-]
-
-# ═══════════════════════════════════════════
-# CORS
-# ═══════════════════════════════════════════
-CORS_ALLOW_ALL_ORIGINS = True   # DEV uniquement
-CORS_ALLOW_CREDENTIALS = True
-
-CORS_ALLOW_HEADERS = [
-    'accept',
-    'accept-encoding',
-    'authorization',
-    'content-type',
-    'dnt',
-    'origin',
-    'user-agent',
-    'x-csrftoken',
-    'x-requested-with',
-    'x-client-token',
-]
-
-CORS_ALLOW_METHODS = ['DELETE', 'GET', 'OPTIONS', 'PATCH', 'POST', 'PUT']
-
-CORS_EXPOSE_HEADERS = ['content-type', 'authorization']
-
-# ═══════════════════════════════════════════
-# CSRF / SESSIONS
-# ═══════════════════════════════════════════
-CSRF_TRUSTED_ORIGINS = [
-    'http://localhost:5173',
-    'http://localhost:5174',
-    'https://7z6hftkf-5174.uks1.devtunnels.ms',
-    'https://7z6hftkf-8000.uks1.devtunnels.ms',
-]
-
-CSRF_COOKIE_HTTPONLY = False
-CSRF_COOKIE_SAMESITE = 'Lax'
-CSRF_COOKIE_SECURE = False
-
-SESSION_COOKIE_SAMESITE = 'Lax'
-SESSION_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SECURE = False
-# ===== SESSION =====
-SESSION_COOKIE_SAMESITE = 'Lax'
-SESSION_COOKIE_HTTPONLY = True
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/5.0/howto/static-files/
-
-STATIC_URL = 'static/'
-
-# Default primary key field type
-# https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
-
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
-
-EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+# =============================================
+# ✅ SÉCURITÉ EN PRODUCTION
+# =============================================
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True

@@ -1,16 +1,14 @@
 // src/services/api.js
 import axios from 'axios';
 
-// ⚠️ Ne PAS mettre /api dans VITE_API_URL
-// On le met ici pour que ça marche pour tous les endpoints
 const API_BASE = import.meta.env.VITE_API_URL || 'http://127.0.0.1:8000';
-const API_URL = `${API_BASE.replace(/\/$/, '')}/api`;   // enlève slash final puis ajoute /api
+const API_URL = `${API_BASE.replace(/\/$/, '')}/api`;
 
 const api = axios.create({
   baseURL: API_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  // ✅ CORRIGÉ : On enlève "Content-Type: application/json" global.
+  // Axios choisira tout seul le bon format (JSON pour les objets, 
+  // multipart/form-data pour les FormData avec fichiers).
 });
 
 // ─── Intercepteur : ajoute le token ──────────────────────

@@ -31,7 +31,6 @@ export const adminService = {
 
   createProduitWithImages: async (formData, onProgress) => {
     const response = await api.post("/produits/", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -49,7 +48,6 @@ export const adminService = {
 
   updateProduitWithImages: async (id, formData, onProgress) => {
     const response = await api.put(`/produits/${id}/`, formData, {
-      headers: { "Content-Type": "multipart/form-data" },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -85,7 +83,6 @@ export const adminService = {
 
   createEvenementWithImage: async (formData, onProgress) => {
     const response = await api.post("/evenements/", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -171,7 +168,6 @@ export const adminService = {
 
   createFormationWithImage: async (formData, onProgress) => {
     const response = await api.post("/formations/", formData, {
-      headers: { "Content-Type": "multipart/form-data" },
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
           const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -241,7 +237,6 @@ export const adminService = {
     }
   },
 
-  // Actions custom (validation manuelle, refus, génération de code)
   validerPaiementInscription: async (id) => {
     try {
       const response = await api.post(`/admin/inscriptions-formation/${id}/valider_paiement/`);

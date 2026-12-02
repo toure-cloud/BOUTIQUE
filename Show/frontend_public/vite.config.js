@@ -6,9 +6,9 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 3000,
-    strictPort: true,
+    strictPort: true,          // Échouer si le port 3000 est occupé, éviter de basculer silencieusement vers un autre port
     allowedHosts: ['localhost', '127.0.0.1'],
-    // ⬅️ Pas de bloc hmr en local : Vite gère tout seul
+    // Ne pas configurer ws ou hmr, laisser Vite utiliser la valeur par défaut (ws://localhost:3000)
   },
   preview: {
     host: '0.0.0.0',

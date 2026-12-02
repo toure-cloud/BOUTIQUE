@@ -12,12 +12,12 @@ import {
   CloudUpload, Delete, AddPhotoAlternate, Save, Cancel,
   CheckCircle, AccessTime, Menu as MenuIcon, ChevronLeft,
   Notifications, ExitToApp, Spa, ReceiptLong, Storefront,
-  Event, VideoLibrary, Dashboard as DashboardIcon, Refresh,
+  Event, VideoLibrary, Dashboard as DashboardIcon,
 } from "@mui/icons-material";
 import { adminService } from "../../../services/adminService";
 
 /* ═══════════════════════════════════════════════════════════════
-   PALETTE — élégante & sophistiquée (identique au Dashboard)
+   PALETTE
 ═══════════════════════════════════════════════════════════════ */
 const C = {
   sideBg: "#0F172A",
@@ -554,16 +554,10 @@ const NouveauProduit = () => {
     }
     if (!mainImage) errors.image = "L'image principale est obligatoire";
     if (formData.est_en_promotion) {
-      if (
-        !formData.prix_promotion ||
-        parseFloat(formData.prix_promotion) <= 0
-      ) {
+      if (!formData.prix_promotion || parseFloat(formData.prix_promotion) <= 0) {
         errors.prix_promotion = "Le prix promotionnel est requis";
-      } else if (
-        parseFloat(formData.prix_promotion) >= parseFloat(formData.prix)
-      ) {
-        errors.prix_promotion =
-          "Le prix promo doit être inférieur au prix normal";
+      } else if (parseFloat(formData.prix_promotion) >= parseFloat(formData.prix)) {
+        errors.prix_promotion = "Le prix promo doit être inférieur au prix normal";
       }
     }
     return errors;
@@ -589,21 +583,30 @@ const NouveauProduit = () => {
       formDataToSend.append("categorie", formData.categorie);
       if (formData.taille) formDataToSend.append("taille", formData.taille);
       formDataToSend.append("quantite_stock", formData.quantite_stock);
-      formDataToSend.append(
-        "est_disponible",
-        formData.est_disponible ? "true" : "false"
-      );
-      formDataToSend.append(
-        "est_en_promotion",
-        formData.est_en_promotion ? "true" : "false"
-      );
+      formDataToSend.append("est_disponible", formData.est_disponible ? "true" : "false");
+      formDataToSend.append("est_en_promotion", formData.est_en_promotion ? "true" : "false");
+      
       if (formData.est_en_promotion && formData.prix_promotion) {
         formDataToSend.append("prix_promotion", formData.prix_promotion);
       }
-      if (mainImage) formDataToSend.append("image_principale", mainImage);
-      secondaryImages.forEach((img) =>
-        formDataToSend.append("images_secondaires", img)
-      );
+      
+      // ✅ AJOUT DE DEBUG : Vérifie dans la console que le fichier est bien là
+      if (mainImage) {
+        formDataToSend.append("image_principale", mainImage);
+        console.log("✅ Image principale ajoutée au FormData:", mainImage.name);
+      } else {
+        console.log("❌ ERREUR : Aucune image principale sélectionnée !");
+      }
+
+      secondaryImages.forEach((img) => {
+        formDataToSend.append("images_secondaires", img);
+      });
+
+      // Debug : Affiche toutes les clés du FormData
+      console.log("📦 Contenu du FormData envoyé :");
+      for (let pair of formDataToSend.entries()) {
+        console.log(pair[0], ":", pair[1]);
+      }
 
       await adminService.createProduitWithImages(formDataToSend, (progress) =>
         setUploadProgress(progress)
@@ -626,10 +629,7 @@ const NouveauProduit = () => {
           setError({ general: `Erreur de validation :\n${messages}` });
         } else {
           setError({
-            general:
-              backendErrors.error ||
-              backendErrors.message ||
-              "Erreur serveur",
+            general: backendErrors.error || backendErrors.message || "Erreur serveur",
           });
         }
       } else {
@@ -648,92 +648,40 @@ const NouveauProduit = () => {
   if (success) {
     return (
       <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg }}>
-        <Sidebar
-          open={sidebarOpen}
-          navigate={navigate}
-          location={location}
-          user={user}
-          onLogout={handleLogout}
-        />
+        <Sidebar open={sidebarOpen} navigate={navigate} location={location} user={user} onLogout={handleLogout} />
         <Box
           sx={{
             flex: 1,
-            ml: {
-              xs: `${SIDEBAR_COLLAPSED}px`,
-              md: sidebarOpen ? `${SIDEBAR_W}px` : `${SIDEBAR_COLLAPSED}px`,
-            },
+            ml: { xs: `${SIDEBAR_COLLAPSED}px`, md: sidebarOpen ? `${SIDEBAR_W}px` : `${SIDEBAR_COLLAPSED}px` },
             transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            p: 3,
+            display: "flex", alignItems: "center", justifyContent: "center", p: 3,
           }}
         >
           <Paper
             elevation={0}
-            sx={{
-              p: 6,
-              textAlign: "center",
-              borderRadius: 4,
-              border: `1px solid ${C.border}`,
-              boxShadow: C.shadowLg,
-              maxWidth: 480,
-              animation: `${fadeSlideUp} 0.5s ease both`,
-            }}
+            sx={{ p: 6, textAlign: "center", borderRadius: 4, border: `1px solid ${C.border}`, boxShadow: C.shadowLg, maxWidth: 480, animation: `${fadeSlideUp} 0.5s ease both` }}
           >
-            <Avatar
-              sx={{
-                width: 72,
-                height: 72,
-                bgcolor: alpha(C.success, 0.12),
-                color: C.success,
-                mx: "auto",
-                mb: 2.5,
-              }}
-            >
+            <Avatar sx={{ width: 72, height: 72, bgcolor: alpha(C.success, 0.12), color: C.success, mx: "auto", mb: 2.5 }}>
               <CheckCircle sx={{ fontSize: 40 }} />
             </Avatar>
-            <Typography
-              sx={{ fontWeight: 700, color: C.text, fontSize: "1.3rem", mb: 1 }}
-            >
+            <Typography sx={{ fontWeight: 700, color: C.text, fontSize: "1.3rem", mb: 1 }}>
               Produit créé avec succès
             </Typography>
             <Typography sx={{ color: C.muted, mb: 3.5, fontSize: "0.9rem" }}>
               Le produit a été ajouté à votre boutique.
             </Typography>
-            <Stack
-              direction="row"
-              spacing={1.5}
-              justifyContent="center"
-              flexWrap="wrap"
-              useFlexGap
-            >
+            <Stack direction="row" spacing={1.5} justifyContent="center" flexWrap="wrap" useFlexGap>
               <Button
                 variant="contained"
                 onClick={() => navigate("/admin/produits")}
-                sx={{
-                  bgcolor: C.violet,
-                  textTransform: "none",
-                  borderRadius: 2.5,
-                  px: 3,
-                  fontWeight: 600,
-                  "&:hover": { bgcolor: "#7C3AED" },
-                }}
+                sx={{ bgcolor: C.violet, textTransform: "none", borderRadius: 2.5, px: 3, fontWeight: 600, "&:hover": { bgcolor: "#7C3AED" } }}
               >
                 Voir les produits
               </Button>
               <Button
                 variant="outlined"
                 onClick={() => window.location.reload()}
-                sx={{
-                  borderColor: C.border,
-                  color: C.textSec,
-                  textTransform: "none",
-                  borderRadius: 2.5,
-                  px: 3,
-                  fontWeight: 600,
-                  "&:hover": { borderColor: C.violet, color: C.violet },
-                }}
+                sx={{ borderColor: C.border, color: C.textSec, textTransform: "none", borderRadius: 2.5, px: 3, fontWeight: 600, "&:hover": { borderColor: C.violet, color: C.violet } }}
               >
                 Ajouter un autre
               </Button>
@@ -746,78 +694,26 @@ const NouveauProduit = () => {
 
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg }}>
-      <Sidebar
-        open={sidebarOpen}
-        navigate={navigate}
-        location={location}
-        user={user}
-        onLogout={handleLogout}
-      />
+      <Sidebar open={sidebarOpen} navigate={navigate} location={location} user={user} onLogout={handleLogout} />
 
       <Box
         sx={{
           flex: 1,
-          ml: {
-            xs: `${SIDEBAR_COLLAPSED}px`,
-            md: sidebarOpen ? `${SIDEBAR_W}px` : `${SIDEBAR_COLLAPSED}px`,
-          },
+          ml: { xs: `${SIDEBAR_COLLAPSED}px`, md: sidebarOpen ? `${SIDEBAR_W}px` : `${SIDEBAR_COLLAPSED}px` },
           transition: "margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)",
-          display: "flex",
-          flexDirection: "column",
-          minWidth: 0,
+          display: "flex", flexDirection: "column", minWidth: 0,
         }}
       >
-        <TopBar
-          open={sidebarOpen}
-          onToggle={() => setSidebarOpen((v) => !v)}
-          currentTime={currentTime}
-          title="Nouveau produit"
-        />
+        <TopBar open={sidebarOpen} onToggle={() => setSidebarOpen((v) => !v)} currentTime={currentTime} title="Nouveau produit" />
 
-        <Box
-          sx={{
-            flex: 1,
-            px: { xs: 2, sm: 3, md: 4 },
-            py: { xs: 2.5, md: 3.5 },
-            maxWidth: 960,
-            width: "100%",
-            mx: "auto",
-          }}
-        >
+        <Box sx={{ flex: 1, px: { xs: 2, sm: 3, md: 4 }, py: { xs: 2.5, md: 3.5 }, maxWidth: 960, width: "100%", mx: "auto" }}>
           {/* Header */}
-          <Box
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 1.5,
-              mb: 3,
-              animation: `${fadeSlideUp} 0.4s ease both`,
-            }}
-          >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                background: `linear-gradient(135deg, ${C.violet}, ${C.indigo})`,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                boxShadow: `0 4px 12px ${alpha(C.violet, 0.3)}`,
-              }}
-            >
+          <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3, animation: `${fadeSlideUp} 0.4s ease both` }}>
+            <Box sx={{ width: 48, height: 48, borderRadius: 2.5, background: `linear-gradient(135deg, ${C.violet}, ${C.indigo})`, display: "flex", alignItems: "center", justifyContent: "center", boxShadow: `0 4px 12px ${alpha(C.violet, 0.3)}` }}>
               <Storefront sx={{ color: "#fff", fontSize: 22 }} />
             </Box>
             <Box>
-              <Typography
-                sx={{
-                  fontWeight: 700,
-                  color: C.text,
-                  fontSize: "1.25rem",
-                  letterSpacing: "-0.03em",
-                  lineHeight: 1.2,
-                }}
-              >
+              <Typography sx={{ fontWeight: 700, color: C.text, fontSize: "1.25rem", letterSpacing: "-0.03em", lineHeight: 1.2 }}>
                 Nouveau produit
               </Typography>
               <Typography sx={{ color: C.muted, fontSize: "0.8rem", mt: 0.25 }}>
@@ -826,22 +722,9 @@ const NouveauProduit = () => {
             </Box>
           </Box>
 
-          <Paper
-            elevation={0}
-            sx={{
-              p: { xs: 2.5, md: 4 },
-              borderRadius: 3.5,
-              border: `1px solid ${C.border}`,
-              boxShadow: C.shadow,
-              animation: `${fadeSlideUp} 0.4s ease 0.08s both`,
-            }}
-          >
+          <Paper elevation={0} sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3.5, border: `1px solid ${C.border}`, boxShadow: C.shadow, animation: `${fadeSlideUp} 0.4s ease 0.08s both` }}>
             {error?.general && (
-              <Alert
-                severity="error"
-                sx={{ mb: 3, borderRadius: 2.5, whiteSpace: "pre-wrap" }}
-                onClose={() => setError(null)}
-              >
+              <Alert severity="error" sx={{ mb: 3, borderRadius: 2.5, whiteSpace: "pre-wrap" }} onClose={() => setError(null)}>
                 {error.general}
               </Alert>
             )}
@@ -850,193 +733,67 @@ const NouveauProduit = () => {
               <Grid container spacing={2.5}>
                 {/* Image principale */}
                 <Grid item xs={12} md={6}>
-                  <Typography
-                    sx={{
-                      fontWeight: 650,
-                      color: C.text,
-                      fontSize: "0.85rem",
-                      mb: 1,
-                    }}
-                  >
+                  <Typography sx={{ fontWeight: 650, color: C.text, fontSize: "0.85rem", mb: 1 }}>
                     Image principale <span style={{ color: C.danger }}>*</span>
                   </Typography>
                   <Box
-                    onClick={() =>
-                      document.getElementById("image-principale")?.click()
-                    }
+                    onClick={() => document.getElementById("image-principale")?.click()}
                     sx={{
                       border: `2px dashed ${error?.image ? C.danger : C.border}`,
-                      borderRadius: 3,
-                      p: 2.5,
-                      minHeight: 200,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexDirection: "column",
-                      cursor: "pointer",
-                      bgcolor: C.surfaceAlt,
-                      transition: "all 0.25s",
-                      "&:hover": {
-                        borderColor: C.violet,
-                        bgcolor: alpha(C.violet, 0.02),
-                      },
+                      borderRadius: 3, p: 2.5, minHeight: 200,
+                      display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column",
+                      cursor: "pointer", bgcolor: C.surfaceAlt, transition: "all 0.25s",
+                      "&:hover": { borderColor: C.violet, bgcolor: alpha(C.violet, 0.02) },
                     }}
                   >
                     {mainImagePreview ? (
-                      <Box
-                        sx={{
-                          position: "relative",
-                          width: "100%",
-                          textAlign: "center",
-                        }}
-                      >
-                        <Box
-                          component="img"
-                          src={mainImagePreview}
-                          alt="Aperçu"
-                          sx={{
-                            maxWidth: "100%",
-                            maxHeight: 170,
-                            objectFit: "contain",
-                            borderRadius: 2,
-                          }}
-                        />
+                      <Box sx={{ position: "relative", width: "100%", textAlign: "center" }}>
+                        <Box component="img" src={mainImagePreview} alt="Aperçu" sx={{ maxWidth: "100%", maxHeight: 170, objectFit: "contain", borderRadius: 2 }} />
                         <IconButton
                           size="small"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            removeMainImage();
-                          }}
-                          sx={{
-                            position: "absolute",
-                            top: 4,
-                            right: 4,
-                            bgcolor: "rgba(15,23,42,0.7)",
-                            color: "#fff",
-                            "&:hover": { bgcolor: "rgba(15,23,42,0.9)" },
-                          }}
+                          onClick={(e) => { e.stopPropagation(); removeMainImage(); }}
+                          sx={{ position: "absolute", top: 4, right: 4, bgcolor: "rgba(15,23,42,0.7)", color: "#fff", "&:hover": { bgcolor: "rgba(15,23,42,0.9)" } }}
                         >
                           <Delete fontSize="small" />
                         </IconButton>
-                        <Typography
-                          sx={{
-                            display: "block",
-                            mt: 1,
-                            color: C.success,
-                            fontSize: "0.75rem",
-                            fontWeight: 500,
-                          }}
-                        >
-                          {mainImage.name} (
-                          {(mainImage.size / 1024).toFixed(0)} Ko)
+                        <Typography sx={{ display: "block", mt: 1, color: C.success, fontSize: "0.75rem", fontWeight: 500 }}>
+                          {mainImage.name} ({(mainImage.size / 1024).toFixed(0)} Ko)
                         </Typography>
                       </Box>
                     ) : (
                       <>
-                        <CloudUpload
-                          sx={{ fontSize: 42, color: C.subtle, mb: 1 }}
-                        />
-                        <Typography
-                          sx={{
-                            color: C.textSec,
-                            fontSize: "0.875rem",
-                            fontWeight: 500,
-                          }}
-                        >
+                        <CloudUpload sx={{ fontSize: 42, color: C.subtle, mb: 1 }} />
+                        <Typography sx={{ color: C.textSec, fontSize: "0.875rem", fontWeight: 500 }}>
                           Cliquez pour ajouter une image
                         </Typography>
-                        <Typography
-                          sx={{ color: C.subtle, fontSize: "0.75rem", mt: 0.5 }}
-                        >
+                        <Typography sx={{ color: C.subtle, fontSize: "0.75rem", mt: 0.5 }}>
                           JPG, PNG, WEBP — max 5 Mo
                         </Typography>
                         {error?.image && (
-                          <Typography
-                            sx={{
-                              color: C.danger,
-                              fontSize: "0.75rem",
-                              mt: 1,
-                            }}
-                          >
+                          <Typography sx={{ color: C.danger, fontSize: "0.75rem", mt: 1 }}>
                             {error.image}
                           </Typography>
                         )}
                       </>
                     )}
-                    <input
-                      id="image-principale"
-                      type="file"
-                      accept="image/*"
-                      onChange={handleMainImageChange}
-                      style={{ display: "none" }}
-                    />
+                    <input id="image-principale" type="file" accept="image/*" onChange={handleMainImageChange} style={{ display: "none" }} />
                   </Box>
                 </Grid>
 
                 {/* Images secondaires */}
                 <Grid item xs={12} md={6}>
-                  <Typography
-                    sx={{
-                      fontWeight: 650,
-                      color: C.text,
-                      fontSize: "0.85rem",
-                      mb: 1,
-                    }}
-                  >
+                  <Typography sx={{ fontWeight: 650, color: C.text, fontSize: "0.85rem", mb: 1 }}>
                     Images supplémentaires (max 4)
                   </Typography>
-                  <Box
-                    sx={{
-                      border: `2px dashed ${C.border}`,
-                      borderRadius: 3,
-                      p: 2,
-                      minHeight: 200,
-                      bgcolor: C.surfaceAlt,
-                    }}
-                  >
-                    <Box
-                      sx={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 1.2,
-                        minHeight: 80,
-                      }}
-                    >
+                  <Box sx={{ border: `2px dashed ${C.border}`, borderRadius: 3, p: 2, minHeight: 200, bgcolor: C.surfaceAlt }}>
+                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.2, minHeight: 80 }}>
                       {secondaryPreviews.map((preview, index) => (
-                        <Box
-                          key={index}
-                          sx={{
-                            position: "relative",
-                            width: 72,
-                            height: 72,
-                            borderRadius: 2,
-                            overflow: "hidden",
-                            border: `1px solid ${C.border}`,
-                          }}
-                        >
-                          <Box
-                            component="img"
-                            src={preview}
-                            alt=""
-                            sx={{
-                              width: "100%",
-                              height: "100%",
-                              objectFit: "cover",
-                            }}
-                          />
+                        <Box key={index} sx={{ position: "relative", width: 72, height: 72, borderRadius: 2, overflow: "hidden", border: `1px solid ${C.border}` }}>
+                          <Box component="img" src={preview} alt="" sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
                           <IconButton
                             size="small"
                             onClick={() => removeSecondaryImage(index)}
-                            sx={{
-                              position: "absolute",
-                              top: 2,
-                              right: 2,
-                              bgcolor: "rgba(15,23,42,0.7)",
-                              color: "#fff",
-                              width: 22,
-                              height: 22,
-                              "&:hover": { bgcolor: "rgba(15,23,42,0.9)" },
-                            }}
+                            sx={{ position: "absolute", top: 2, right: 2, bgcolor: "rgba(15,23,42,0.7)", color: "#fff", width: 22, height: 22, "&:hover": { bgcolor: "rgba(15,23,42,0.9)" } }}
                           >
                             <Delete sx={{ fontSize: 14 }} />
                           </IconButton>
@@ -1044,39 +801,15 @@ const NouveauProduit = () => {
                       ))}
                       {secondaryPreviews.length < 4 && (
                         <Box
-                          onClick={() =>
-                            document
-                              .getElementById("images-secondaires")
-                              ?.click()
-                          }
-                          sx={{
-                            width: 72,
-                            height: 72,
-                            borderRadius: 2,
-                            border: `2px dashed ${C.border}`,
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            cursor: "pointer",
-                            transition: "all 0.2s",
-                            "&:hover": { borderColor: C.violet },
-                          }}
+                          onClick={() => document.getElementById("images-secondaires")?.click()}
+                          sx={{ width: 72, height: 72, borderRadius: 2, border: `2px dashed ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer", transition: "all 0.2s", "&:hover": { borderColor: C.violet } }}
                         >
                           <AddPhotoAlternate sx={{ color: C.subtle }} />
                         </Box>
                       )}
                     </Box>
-                    <input
-                      id="images-secondaires"
-                      type="file"
-                      accept="image/*"
-                      multiple
-                      onChange={handleSecondaryImagesChange}
-                      style={{ display: "none" }}
-                    />
-                    <Typography
-                      sx={{ color: C.subtle, fontSize: "0.75rem", mt: 1.2 }}
-                    >
+                    <input id="images-secondaires" type="file" accept="image/*" multiple onChange={handleSecondaryImagesChange} style={{ display: "none" }} />
+                    <Typography sx={{ color: C.subtle, fontSize: "0.75rem", mt: 1.2 }}>
                       {secondaryImages.length}/4 images
                     </Typography>
                   </Box>
@@ -1084,171 +817,56 @@ const NouveauProduit = () => {
 
                 {/* Nom */}
                 <Grid item xs={12}>
-                  <TextField
-                    fullWidth
-                    label="Nom du produit *"
-                    name="nom"
-                    value={formData.nom}
-                    onChange={handleChange}
-                    error={!!error?.nom}
-                    helperText={error?.nom}
-                    size="small"
-                    sx={fieldSx}
-                  />
+                  <TextField fullWidth label="Nom du produit *" name="nom" value={formData.nom} onChange={handleChange} error={!!error?.nom} helperText={error?.nom} size="small" sx={fieldSx} />
                 </Grid>
 
                 {/* Description */}
                 <Grid item xs={12}>
-                  <TextField
-                    fullWidth
-                    label="Description *"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleChange}
-                    error={!!error?.description}
-                    helperText={error?.description}
-                    multiline
-                    rows={4}
-                    size="small"
-                    sx={fieldSx}
-                  />
+                  <TextField fullWidth label="Description *" name="description" value={formData.description} onChange={handleChange} error={!!error?.description} helperText={error?.description} multiline rows={4} size="small" sx={fieldSx} />
                 </Grid>
 
                 {/* Prix */}
                 <Grid item xs={12} sm={6}>
                   <TextField
-                    fullWidth
-                    label="Prix (CFA) *"
-                    name="prix"
-                    type="number"
-                    value={formData.prix}
-                    onChange={handleChange}
-                    error={!!error?.prix}
-                    helperText={error?.prix}
-                    size="small"
-                    sx={fieldSx}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">CFA</InputAdornment>
-                      ),
-                    }}
+                    fullWidth label="Prix (CFA) *" name="prix" type="number" value={formData.prix} onChange={handleChange} error={!!error?.prix} helperText={error?.prix} size="small" sx={fieldSx}
+                    InputProps={{ startAdornment: (<InputAdornment position="start">CFA</InputAdornment>) }}
                   />
                 </Grid>
 
                 {/* Catégorie */}
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    select
-                    label="Catégorie *"
-                    name="categorie"
-                    value={formData.categorie}
-                    onChange={handleChange}
-                    error={!!error?.categorie}
-                    helperText={error?.categorie}
-                    size="small"
-                    sx={fieldSx}
-                  >
-                    {categories.map((cat) => (
-                      <MenuItem key={cat.value} value={cat.value}>
-                        {cat.label}
-                      </MenuItem>
-                    ))}
+                  <TextField fullWidth select label="Catégorie *" name="categorie" value={formData.categorie} onChange={handleChange} error={!!error?.categorie} helperText={error?.categorie} size="small" sx={fieldSx}>
+                    {categories.map((cat) => (<MenuItem key={cat.value} value={cat.value}>{cat.label}</MenuItem>))}
                   </TextField>
                 </Grid>
 
                 {/* Taille */}
                 <Grid item xs={12} sm={6}>
                   <TextField
-                    fullWidth
-                    select
-                    label="Taille"
-                    name="taille"
-                    value={formData.taille}
-                    onChange={handleChange}
-                    size="small"
-                    disabled={!formData.categorie}
-                    helperText={
-                      !formData.categorie
-                        ? "Sélectionnez d'abord une catégorie"
-                        : ""
-                    }
-                    sx={fieldSx}
+                    fullWidth select label="Taille" name="taille" value={formData.taille} onChange={handleChange} size="small" disabled={!formData.categorie}
+                    helperText={!formData.categorie ? "Sélectionnez d'abord une catégorie" : ""} sx={fieldSx}
                   >
-                    {taillesDisponibles.map((t) => (
-                      <MenuItem key={t} value={t}>
-                        {t}
-                      </MenuItem>
-                    ))}
+                    {taillesDisponibles.map((t) => (<MenuItem key={t} value={t}>{t}</MenuItem>))}
                   </TextField>
                 </Grid>
 
                 {/* Stock */}
                 <Grid item xs={12} sm={6}>
-                  <TextField
-                    fullWidth
-                    label="Quantité en stock *"
-                    name="quantite_stock"
-                    type="number"
-                    value={formData.quantite_stock}
-                    onChange={handleChange}
-                    error={!!error?.quantite_stock}
-                    helperText={error?.quantite_stock}
-                    size="small"
-                    sx={fieldSx}
-                  />
+                  <TextField fullWidth label="Quantité en stock *" name="quantite_stock" type="number" value={formData.quantite_stock} onChange={handleChange} error={!!error?.quantite_stock} helperText={error?.quantite_stock} size="small" sx={fieldSx} />
                 </Grid>
 
                 {/* Switches */}
                 <Grid item xs={12} sm={6}>
                   <FormControlLabel
-                    control={
-                      <Switch
-                        name="est_disponible"
-                        checked={formData.est_disponible}
-                        onChange={handleChange}
-                        sx={{
-                          "& .MuiSwitch-switchBase.Mui-checked": {
-                            color: C.violet,
-                          },
-                          "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":
-                            { bgcolor: C.violet },
-                        }}
-                      />
-                    }
-                    label={
-                      <Typography
-                        sx={{ fontSize: "0.9rem", color: C.textSec }}
-                      >
-                        Produit disponible
-                      </Typography>
-                    }
+                    control={<Switch name="est_disponible" checked={formData.est_disponible} onChange={handleChange} sx={{ "& .MuiSwitch-switchBase.Mui-checked": { color: C.violet }, "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { bgcolor: C.violet } }} />}
+                    label={<Typography sx={{ fontSize: "0.9rem", color: C.textSec }}>Produit disponible</Typography>}
                   />
                 </Grid>
 
                 <Grid item xs={12} sm={6}>
                   <FormControlLabel
-                    control={
-                      <Switch
-                        name="est_en_promotion"
-                        checked={formData.est_en_promotion}
-                        onChange={handleChange}
-                        sx={{
-                          "& .MuiSwitch-switchBase.Mui-checked": {
-                            color: C.violet,
-                          },
-                          "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track":
-                            { bgcolor: C.violet },
-                        }}
-                      />
-                    }
-                    label={
-                      <Typography
-                        sx={{ fontSize: "0.9rem", color: C.textSec }}
-                      >
-                        Produit en promotion
-                      </Typography>
-                    }
+                    control={<Switch name="est_en_promotion" checked={formData.est_en_promotion} onChange={handleChange} sx={{ "& .MuiSwitch-switchBase.Mui-checked": { color: C.violet }, "& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track": { bgcolor: C.violet } }} />}
+                    label={<Typography sx={{ fontSize: "0.9rem", color: C.textSec }}>Produit en promotion</Typography>}
                   />
                 </Grid>
 
@@ -1256,21 +874,8 @@ const NouveauProduit = () => {
                 {formData.est_en_promotion && (
                   <Grid item xs={12}>
                     <TextField
-                      fullWidth
-                      label="Prix promotionnel *"
-                      name="prix_promotion"
-                      type="number"
-                      value={formData.prix_promotion}
-                      onChange={handleChange}
-                      error={!!error?.prix_promotion}
-                      helperText={error?.prix_promotion}
-                      size="small"
-                      sx={fieldSx}
-                      InputProps={{
-                        startAdornment: (
-                          <InputAdornment position="start">CFA</InputAdornment>
-                        ),
-                      }}
+                      fullWidth label="Prix promotionnel *" name="prix_promotion" type="number" value={formData.prix_promotion} onChange={handleChange} error={!!error?.prix_promotion} helperText={error?.prix_promotion} size="small" sx={fieldSx}
+                      InputProps={{ startAdornment: (<InputAdornment position="start">CFA</InputAdornment>) }}
                     />
                   </Grid>
                 )}
@@ -1278,32 +883,12 @@ const NouveauProduit = () => {
                 {/* Progress */}
                 {submitting && (
                   <Grid item xs={12}>
-                    <Box
-                      sx={{ display: "flex", alignItems: "center", gap: 2 }}
-                    >
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                       <LinearProgress
-                        variant="determinate"
-                        value={uploadProgress}
-                        sx={{
-                          flex: 1,
-                          height: 6,
-                          borderRadius: 3,
-                          bgcolor: C.borderLight,
-                          "& .MuiLinearProgress-bar": {
-                            bgcolor: C.violet,
-                            borderRadius: 3,
-                          },
-                        }}
+                        variant="determinate" value={uploadProgress}
+                        sx={{ flex: 1, height: 6, borderRadius: 3, bgcolor: C.borderLight, "& .MuiLinearProgress-bar": { bgcolor: C.violet, borderRadius: 3 } }}
                       />
-                      <Typography
-                        sx={{
-                          color: C.muted,
-                          fontSize: "0.8rem",
-                          minWidth: 40,
-                        }}
-                      >
-                        {uploadProgress}%
-                      </Typography>
+                      <Typography sx={{ color: C.muted, fontSize: "0.8rem", minWidth: 40 }}>{uploadProgress}%</Typography>
                     </Box>
                   </Grid>
                 )}
@@ -1311,60 +896,16 @@ const NouveauProduit = () => {
                 {/* Buttons */}
                 <Grid item xs={12}>
                   <Divider sx={{ my: 1 }} />
-                  <Box
-                    sx={{
-                      display: "flex",
-                      gap: 1.5,
-                      justifyContent: "flex-end",
-                      mt: 2,
-                      flexWrap: "wrap",
-                    }}
-                  >
+                  <Box sx={{ display: "flex", gap: 1.5, justifyContent: "flex-end", mt: 2, flexWrap: "wrap" }}>
                     <Button
-                      variant="outlined"
-                      onClick={() => navigate("/admin/produits")}
-                      startIcon={<Cancel />}
-                      disabled={submitting}
-                      sx={{
-                        borderColor: C.border,
-                        color: C.muted,
-                        textTransform: "none",
-                        borderRadius: 2.5,
-                        px: 2.5,
-                        fontWeight: 600,
-                        "&:hover": { borderColor: C.text, color: C.text },
-                      }}
+                      variant="outlined" onClick={() => navigate("/admin/produits")} startIcon={<Cancel />} disabled={submitting}
+                      sx={{ borderColor: C.border, color: C.muted, textTransform: "none", borderRadius: 2.5, px: 2.5, fontWeight: 600, "&:hover": { borderColor: C.text, color: C.text } }}
                     >
                       Annuler
                     </Button>
                     <Button
-                      type="submit"
-                      variant="contained"
-                      startIcon={
-                        submitting ? (
-                          <CircularProgress
-                            size={18}
-                            sx={{ color: "#fff" }}
-                          />
-                        ) : (
-                          <Save />
-                        )
-                      }
-                      disabled={submitting || !mainImage}
-                      sx={{
-                        bgcolor: C.violet,
-                        textTransform: "none",
-                        borderRadius: 2.5,
-                        px: 3,
-                        minWidth: 180,
-                        fontWeight: 600,
-                        boxShadow: `0 4px 12px ${alpha(C.violet, 0.3)}`,
-                        "&:hover": { bgcolor: "#7C3AED" },
-                        "&.Mui-disabled": {
-                          bgcolor: "#CBD5E1",
-                          color: "#fff",
-                        },
-                      }}
+                      type="submit" variant="contained" startIcon={submitting ? (<CircularProgress size={18} sx={{ color: "#fff" }} />) : (<Save />)} disabled={submitting || !mainImage}
+                      sx={{ bgcolor: C.violet, textTransform: "none", borderRadius: 2.5, px: 3, minWidth: 180, fontWeight: 600, boxShadow: `0 4px 12px ${alpha(C.violet, 0.3)}`, "&:hover": { bgcolor: "#7C3AED" }, "&.Mui-disabled": { bgcolor: "#CBD5E1", color: "#fff" } }}
                     >
                       {submitting ? "Création..." : "Créer le produit"}
                     </Button>
