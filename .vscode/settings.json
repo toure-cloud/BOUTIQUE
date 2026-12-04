@@ -1,5 +1,47 @@
 {
     "python.analysis.extraPaths": [
         "./Show/backend/backend"
-    ]
+    ],
+    "cSpell.words": [
+        "Accès",
+        "actif",
+        "Actualite",
+        "après",
+        "Authentification",
+        "categorie",
+        "Commande",
+        "d'utilisateur",
+        "Depuis",
+        "désactivé",
+        "disponible",
+        "dotenv",
+        "envoyer",
+        "essais",
+        "Evenement",
+        "Forfait",
+        "GÉNÉRAUX",
+        "générer",
+        "Homme",
+        "Identifiants",
+        "incorrects",
+        "Moyen",
+        "ordre",
+        "Paiement",
+        "prenom",
+        "quantité",
+        "refusé",
+        "Relooking",
+        "requis",
+        "requise",
+        "RÉUTILISABLES",
+        "Rubrique",
+        "secondaires",
+        "statut",
+        "VALIDATEURS",
+        "valide",
+        "VENIR",
+        "VIEWSETS"
+    ],
+    "python-envs.defaultEnvManager": "ms-python.python:venv",
+    "python.terminal.useEnvFile": true
 }

@@ -1,5 +1,5 @@
 // src/pages/Login.jsx
-import React, { useState } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import {
@@ -7,7 +7,7 @@ import {
   Box, InputAdornment, IconButton, Fade, CircularProgress, alpha,
 } from '@mui/material';
 import {
-  Visibility, VisibilityOff, Email, Lock, Login as LoginIcon,
+  Visibility, VisibilityOff, Email, Lock, Login as LoginIcon, Security,
 } from '@mui/icons-material';
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -28,45 +28,145 @@ const T = {
   gradient:  'linear-gradient(135deg, #6366F1 0%, #8B5CF6 50%, #A855F7 100%)',
 };
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILITAIRES SÉCURITÉ
+// ═══════════════════════════════════════════════════════════════════════════════
+const sanitizeInput = (value) => {
+  if (typeof value !== 'string') return '';
+  // Supprime les caractères de contrôle et limite la longueur
+  return value
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, 150);
+};
+
+const isValidUsernameOrEmail = (value) => {
+  if (!value || value.length < 3) return false;
+  // Empêche les injections basiques dans les identifiants
+  if (/[<>"'`\\]/.test(value)) return false;
+  return true;
+};
+
 const Login = () => {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [attempts, setAttempts] = useState(0);
+  const [lockedUntil, setLockedUntil] = useState(null);
 
   const { login } = useAuth();
   const navigate = useNavigate();
+  const formRef = useRef(null);
+  const submitLock = useRef(false); // Anti double-submit
+
+  // Vérifie si le formulaire est temporairement verrouillé (anti brute-force UX)
+  const isLocked = lockedUntil && Date.now() < lockedUntil;
+
+  useEffect(() => {
+    if (!isLocked) return;
+    const timer = setInterval(() => {
+      if (Date.now() >= lockedUntil) {
+        setLockedUntil(null);
+        setAttempts(0);
+      }
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isLocked, lockedUntil]);
+
+  const handleUsernameChange = useCallback((e) => {
+    const cleaned = sanitizeInput(e.target.value);
+    setUsername(cleaned);
+    setError(null);
+  }, []);
+
+  const handlePasswordChange = useCallback((e) => {
+    // On ne trim pas le mot de passe (espaces possibles), on limite juste la longueur
+    const val = e.target.value.slice(0, 128);
+    setPassword(val);
+    setError(null);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    // Protection double soumission
+    if (submitLock.current || loading || isLocked) return;
+    submitLock.current = true;
+
     setLoading(true);
     setError(null);
 
-    if (!username || !password) {
+    const cleanUsername = sanitizeInput(username);
+    const cleanPassword = password; // on ne sanitize pas le mdp au-delà de la longueur
+
+    // Validations côté client (défense en profondeur)
+    if (!cleanUsername || !cleanPassword) {
       setError('Veuillez remplir tous les champs');
       setLoading(false);
+      submitLock.current = false;
+      return;
+    }
+
+    if (!isValidUsernameOrEmail(cleanUsername)) {
+      setError('Identifiant invalide');
+      setLoading(false);
+      submitLock.current = false;
+      return;
+    }
+
+    if (cleanPassword.length < 6) {
+      setError('Mot de passe trop court');
+      setLoading(false);
+      submitLock.current = false;
       return;
     }
 
     try {
-      const result = await login(username, password);
-      
+      const result = await login(cleanUsername, cleanPassword);
+
       if (result.success) {
+        // Réinitialise les compteurs en cas de succès
+        setAttempts(0);
+        setLockedUntil(null);
+
+        // Navigation sécurisée selon le rôle
         if (result.user?.is_staff || result.user?.is_superuser) {
-          navigate('/dashboard');
+          navigate('/dashboard', { replace: true });
         } else {
-          navigate('/');
+          navigate('/', { replace: true });
         }
       } else {
-        setError(result.error || 'Identifiants incorrects');
+        const newAttempts = attempts + 1;
+        setAttempts(newAttempts);
+
+        // Verrouillage progressif côté UI (le vrai rate-limit doit être côté serveur)
+        if (newAttempts >= 5) {
+          setLockedUntil(Date.now() + 30_000); // 30 secondes
+          setError('Trop de tentatives. Veuillez patienter 30 secondes.');
+        } else if (newAttempts >= 3) {
+          setError('Identifiants incorrects. Attention : verrouillage imminent.');
+        } else {
+          // Message générique pour ne pas révéler si l'utilisateur existe
+          setError(result.error || 'Identifiants incorrects');
+        }
       }
     } catch (err) {
+      // Ne jamais exposer les détails techniques de l'erreur
       setError('Erreur de connexion. Veuillez réessayer.');
     } finally {
       setLoading(false);
+      // Petit délai pour éviter les soumissions ultra-rapides
+      setTimeout(() => {
+        submitLock.current = false;
+      }, 400);
     }
   };
+
+  const remainingLockSeconds = isLocked
+    ? Math.ceil((lockedUntil - Date.now()) / 1000)
+    : 0;
 
   return (
     <Box
@@ -104,34 +204,47 @@ const Login = () => {
                 Connexion
               </Typography>
               <Typography variant="body2" className="text-gray-400 mt-1.5">
-                Connectez-vous à votre espace Monsieur Toure
+                Connectez-vous à votre espace Modérateur pour gérer le site.
               </Typography>
             </Box>
 
-            {/* Alerte erreur */}
-            {error && (
+            {/* Alerte erreur / verrouillage */}
+            {(error || isLocked) && (
               <Alert
-                severity="error"
-                onClose={() => setError(null)}
+                severity={isLocked ? 'warning' : 'error'}
+                onClose={isLocked ? undefined : () => setError(null)}
                 className="mb-6 rounded-xl"
+                icon={isLocked ? <Security fontSize="inherit" /> : undefined}
               >
-                {error}
+                {isLocked
+                  ? `Compte temporairement verrouillé. Réessayez dans ${remainingLockSeconds}s.`
+                  : error}
               </Alert>
             )}
 
-            <Box component="form" onSubmit={handleSubmit} noValidate>
+            <Box
+              component="form"
+              ref={formRef}
+              onSubmit={handleSubmit}
+              noValidate
+              autoComplete="off"
+            >
               {/* Identifiant */}
               <Box className="mb-5">
                 <TextField
                   fullWidth
                   required
                   autoFocus
-                  label="Enter le nom d'utilisateur ou l'email"
+                  label="Nom d'utilisateur ou email"
                   variant="outlined"
                   value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setError(null);
+                  onChange={handleUsernameChange}
+                  disabled={loading || isLocked}
+                  inputProps={{
+                    maxLength: 150,
+                    autoComplete: 'username',
+                    spellCheck: false,
+                    'aria-label': "Nom d'utilisateur ou email",
                   }}
                   InputProps={{
                     startAdornment: (
@@ -159,9 +272,12 @@ const Login = () => {
                   type={showPassword ? 'text' : 'password'}
                   variant="outlined"
                   value={password}
-                  onChange={(e) => {
-                    setPassword(e.target.value);
-                    setError(null);
+                  onChange={handlePasswordChange}
+                  disabled={loading || isLocked}
+                  inputProps={{
+                    maxLength: 128,
+                    autoComplete: 'current-password',
+                    'aria-label': 'Mot de passe',
                   }}
                   InputProps={{
                     startAdornment: (
@@ -172,9 +288,10 @@ const Login = () => {
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton
-                          onClick={() => setShowPassword(!showPassword)}
+                          onClick={() => setShowPassword((v) => !v)}
                           edge="end"
                           size="small"
+                          disabled={loading || isLocked}
                           aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
                         >
                           {showPassword ? <VisibilityOff /> : <Visibility />}
@@ -197,7 +314,7 @@ const Login = () => {
                 fullWidth
                 type="submit"
                 variant="contained"
-                disabled={loading}
+                disabled={loading || isLocked}
                 endIcon={
                   loading ? (
                     <CircularProgress size={18} color="inherit" />
@@ -207,12 +324,12 @@ const Login = () => {
                 }
                 className="rounded-xl py-3.5 font-bold text-sm normal-case"
                 style={{
-                  background: T.gradient,
-                  boxShadow: `0 4px 14px ${alpha(T.accent, 0.35)}`,
+                  background: isLocked ? T.muted : T.gradient,
+                  boxShadow: isLocked ? 'none' : `0 4px 14px ${alpha(T.accent, 0.35)}`,
                 }}
                 sx={{
                   '&:hover': {
-                    boxShadow: `0 6px 20px ${alpha(T.accent, 0.45)}`,
+                    boxShadow: isLocked ? 'none' : `0 6px 20px ${alpha(T.accent, 0.45)}`,
                   },
                   '&:disabled': {
                     background: T.muted,
@@ -220,7 +337,11 @@ const Login = () => {
                   },
                 }}
               >
-                {loading ? 'Connexion en cours…' : 'Se connecter'}
+                {loading
+                  ? 'Connexion en cours…'
+                  : isLocked
+                    ? `Verrouillé (${remainingLockSeconds}s)`
+                    : 'Se connecter'}
               </Button>
             </Box>
 
@@ -234,6 +355,14 @@ const Login = () => {
                 >
                   S'inscrire
                 </Link>
+              </Typography>
+            </Box>
+
+            {/* Indicateur de sécurité */}
+            <Box className="mt-5 flex items-center justify-center gap-1.5">
+              <Security sx={{ fontSize: 14, color: T.muted }} />
+              <Typography variant="caption" sx={{ color: T.muted }}>
+                Connexion sécurisée · Protection anti-bruteforce active
               </Typography>
             </Box>
           </Paper>

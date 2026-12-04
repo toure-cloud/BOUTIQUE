@@ -1,5 +1,5 @@
 import { logger } from '../lib/logger';
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { adminService } from "../services/adminService";
@@ -7,13 +7,29 @@ import {
   Box, Typography, Card, CardContent, Button, alpha, Avatar, Chip,
   Skeleton, Stack, Divider, Tooltip, IconButton, Grow, List,
   ListItemButton, ListItemIcon, ListItemText, Badge, keyframes,
+  Dialog, DialogTitle, DialogContent, DialogActions,
 } from "@mui/material";
 import {
   Event, ExitToApp, Storefront, Spa, VideoLibrary, ReceiptLong,
   Refresh, Visibility, PersonAdd, ArrowForward, CalendarToday, Email,
   Dashboard as DashboardIcon, AccessTime, Menu as MenuIcon,
-  ChevronLeft, Notifications, TrendingUp,
+  ChevronLeft, Notifications, TrendingUp, Security,
 } from "@mui/icons-material";
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// UTILITAIRES SÉCURITÉ
+// ═══════════════════════════════════════════════════════════════════════════════
+const sanitizeDisplay = (value, max = 120) => {
+  if (value == null) return "—";
+  if (typeof value !== "string") return String(value).slice(0, max);
+  return value
+    .replace(/[\u0000-\u001F\u007F]/g, "")
+    .replace(/[<>"'`\\]/g, "")
+    .trim()
+    .slice(0, max) || "—";
+};
+
+const INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
 
 /* ═══════════════════════════════════════════════════════════════
    PALETTE — élégante & sophistiquée
@@ -845,21 +861,55 @@ const Dashboard = () => {
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const [inscriptionsEvenements, setInscriptionsEvenements] = useState([]);
   const [inscriptionsFormations, setInscriptionsFormations] = useState([]);
   const [loadingEvenements, setLoadingEvenements] = useState(true);
   const [loadingFormations, setLoadingFormations] = useState(true);
 
+  const inactivityTimer = useRef(null);
+  const lastActivity = useRef(Date.now());
+
+  // ── Horloge ────────────────────────────────────────────────
   useEffect(() => {
     const timer = setInterval(() => setCurrentTime(new Date()), 60000);
     return () => clearInterval(timer);
   }, []);
 
+  // ── Garde d'authentification renforcée ─────────────────────
   useEffect(() => {
-    if (!authLoading && !isAdmin) navigate("/", { replace: true });
+    if (authLoading) return;
+    if (!isAdmin) {
+      logger.warn?.("[SECURITY] Accès Dashboard refusé — non admin");
+      navigate("/", { replace: true });
+    }
   }, [authLoading, isAdmin, navigate]);
 
+  // ── Timeout d'inactivité (sécurité session) ────────────────
+  const resetInactivity = useCallback(() => {
+    lastActivity.current = Date.now();
+    if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    inactivityTimer.current = setTimeout(() => {
+      logger.info?.("[SECURITY] Déconnexion automatique pour inactivité");
+      logout();
+      navigate("/login", { replace: true });
+    }, INACTIVITY_TIMEOUT_MS);
+  }, [logout, navigate]);
+
+  useEffect(() => {
+    if (!isAdmin) return;
+    const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
+    const handler = () => resetInactivity();
+    events.forEach((e) => window.addEventListener(e, handler, { passive: true }));
+    resetInactivity();
+    return () => {
+      events.forEach((e) => window.removeEventListener(e, handler));
+      if (inactivityTimer.current) clearTimeout(inactivityTimer.current);
+    };
+  }, [isAdmin, resetInactivity]);
+
+  // ── Chargement des données ─────────────────────────────────
   useEffect(() => {
     if (isAdmin) fetchInscriptions();
   }, [isAdmin]);
@@ -880,14 +930,29 @@ const Dashboard = () => {
     return [];
   };
 
+  // Nettoyage des données reçues avant affichage
+  const sanitizeList = (list) => {
+    if (!Array.isArray(list)) return [];
+    return list.map((item) => {
+      if (!item || typeof item !== "object") return item;
+      const clean = { ...item };
+      // Champs textuels courants
+      ["nom", "prenom", "email", "telephone", "name", "title", "first_name", "last_name"].forEach((k) => {
+        if (typeof clean[k] === "string") clean[k] = sanitizeDisplay(clean[k]);
+      });
+      return clean;
+    });
+  };
+
   const fetchInscriptions = async () => {
     setLoadingEvenements(true);
     try {
       const data = await adminService.getParticipantsEvenements({ page: 1, page_size: 5 });
-      logger.debug?.("📦 participants:", data);
-      setInscriptionsEvenements(toArray(data));
+      // On ne log plus les données complètes en production
+      logger.debug?.("[Dashboard] participants événements chargés");
+      setInscriptionsEvenements(sanitizeList(toArray(data)));
     } catch (err) {
-      logger.error("❌ Erreur inscriptions événements:", err);
+      logger.error("[Dashboard] Erreur inscriptions événements");
       setInscriptionsEvenements([]);
     } finally {
       setLoadingEvenements(false);
@@ -896,20 +961,23 @@ const Dashboard = () => {
     setLoadingFormations(true);
     try {
       const data = await adminService.getInscriptionsFormations({ page: 1, page_size: 5 });
-      logger.debug?.("📦 inscriptions formations:", data);
-      setInscriptionsFormations(toArray(data));
+      logger.debug?.("[Dashboard] inscriptions formations chargées");
+      setInscriptionsFormations(sanitizeList(toArray(data)));
     } catch (err) {
-      logger.error("❌ Erreur inscriptions formations:", err);
+      logger.error("[Dashboard] Erreur inscriptions formations");
       setInscriptionsFormations([]);
     } finally {
       setLoadingFormations(false);
     }
   };
 
-  const handleLogout = () => {
+  // ── Déconnexion sécurisée ──────────────────────────────────
+  const handleLogout = useCallback(() => {
+    setConfirmLogout(false);
+    logger.info?.("[SECURITY] Déconnexion manuelle depuis Dashboard");
     logout();
-    navigate("/login");
-  };
+    navigate("/login", { replace: true });
+  }, [logout, navigate]);
 
   if (authLoading) return null;
   if (!isAdmin) return null;
@@ -959,7 +1027,7 @@ const Dashboard = () => {
         navigate={navigate}
         location={location}
         user={user}
-        onLogout={handleLogout}
+        onLogout={() => setConfirmLogout(true)}
       />
 
       <Box
@@ -1088,6 +1156,36 @@ const Dashboard = () => {
           </Box>
         </Box>
       </Box>
+
+      {/* Dialog confirmation déconnexion */}
+      <Dialog
+        open={confirmLogout}
+        onClose={() => setConfirmLogout(false)}
+        PaperProps={{ sx: { borderRadius: 3, minWidth: 340 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 700, display: "flex", alignItems: "center", gap: 1 }}>
+          <Security sx={{ color: C.danger, fontSize: 22 }} />
+          Confirmer la déconnexion
+        </DialogTitle>
+        <DialogContent>
+          <Typography variant="body2" color="text.secondary">
+            Vous allez quitter le panneau d'administration. Toute action non sauvegardée sera perdue.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={() => setConfirmLogout(false)} sx={{ textTransform: "none" }}>
+            Annuler
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleLogout}
+            sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2 }}
+          >
+            Se déconnecter
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };
