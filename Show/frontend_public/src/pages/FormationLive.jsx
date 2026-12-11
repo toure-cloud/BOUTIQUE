@@ -238,7 +238,7 @@ const FormationLive = () => {
           {/* Image par défaut */}
           <Box
             component="img"
-            src={formation.image || 'https://images.unsplash.com/photo-1571781926291-c77df8097c1f?w=1200&q=80'}
+            src={formation.image_url || 'https://images.unsplash.com/photo-1571781926291-c77df8097c1f?w=1200&q=80'}
             alt={formation.titre}
             sx={{
               width: '100%',

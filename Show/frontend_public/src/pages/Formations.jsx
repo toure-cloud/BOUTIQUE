@@ -35,7 +35,7 @@ import {
   Clear,
 } from '@mui/icons-material';
 import { formationService } from '../services/formationService';
-import { getMediaUrl } from '../utils/media';
+// ✅ Suppression de getMediaUrl car on utilise désormais l'URL absolue du backend
 import heroImage from '../assets/images/tibetia.jpeg';
 
 const Formations = () => {
@@ -356,11 +356,11 @@ const Formations = () => {
                     {getStatutChip(formation.statut)}
                   </Box>
 
-                  {/* Image */}
+                  {/* Image - ✅ UTILISATION DE image_url */}
                   <CardMedia
                     component="img"
                     height={200}
-                    image={getMediaUrl(formation.image) || heroImage}
+                    image={formation.image_url || heroImage}
                     alt={formation.titre}
                     onError={(e) => {
                       e.target.onerror = null;

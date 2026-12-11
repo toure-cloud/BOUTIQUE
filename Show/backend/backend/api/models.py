@@ -78,7 +78,7 @@ class Client(models.Model):
             self.email = self.email.strip().lower()
             if self.telephone:
                 self.telephone = valider_telephone_chiffres(self.telephone)
-                super().save(*args, **kwargs)
+            super().save(*args, **kwargs)
 
     @property
     def full_name(self):
@@ -87,11 +87,11 @@ class Client(models.Model):
     def __str__(self):
         return f"{self.prenom} {self.nom}"
 
-class Meta:
-    verbose_name = "Client"
-    verbose_name_plural = "Clients"
-    ordering = ['-created_at']
-    indexes = [
+    class Meta:
+     verbose_name = "Client"
+     verbose_name_plural = "Clients"
+     ordering = ['-created_at']
+     indexes = [
         models.Index(fields=['email']),
         models.Index(fields=['telephone']),
     ]
@@ -126,9 +126,9 @@ class Coach(models.Model):
     def full_name(self):
         return f"{self.prenom} {self.nom}"
 
-class Meta:
-    verbose_name = "Coach"
-    verbose_name_plural = "Coachs"
+    class Meta:
+     verbose_name = "Coach"
+     verbose_name_plural = "Coachs"
 
 
 class Forfait(models.Model):
@@ -152,11 +152,11 @@ class Forfait(models.Model):
     def __str__(self):
         return f"{self.nom} - {self.prix} CFA"
 
-class Meta:
-    verbose_name = "Forfait"
-    verbose_name_plural = "Forfaits"
-    ordering = ['-created_at']
-    constraints = [
+    class Meta:
+     verbose_name = "Forfait"
+     verbose_name_plural = "Forfaits"
+     ordering = ['-created_at']
+     constraints = [
         models.CheckConstraint(condition=Q(prix__gte=0), name='forfait_prix_positif'),
         models.CheckConstraint(condition=Q(duree__gt=0), name='forfait_duree_positive'),
         models.CheckConstraint(condition=Q(nb_seances__gt=0), name='forfait_nb_seances_positif'),
@@ -190,23 +190,54 @@ class Evenement(models.Model):
 
     def clean(self):
         super().clean()
-        if self.date_debut and self.date_fin and self.date_fin < self.date_debut:
-            raise ValidationError({'date_fin': "La date de fin doit être postérieure à la date de début."})
-        if self.places_restantes > self.places_total:
-            raise ValidationError({'places_restantes': "Les places restantes ne peuvent pas dépasser les places totales."})
-        if self.pk:
-            old = Evenement.objects.filter(pk=self.pk).values('places_total').first()
-            if old and old['places_total'] != self.places_total:
-                delta = self.places_total - old['places_total']
-                self.places_restantes = max(0, (self.places_restantes or 0) + delta)
 
-    def save(self, *args, **kwargs):
-        if not self.pk and not self.places_restantes:
-            self.places_restantes = self.places_total
-            super().save(*args, **kwargs)
+        if self.date_debut and self.date_fin:
+         if self.date_fin <= self.date_debut:
+            raise ValidationError({
+                "date_fin": (
+                    "La date de fin doit être postérieure "
+                    "à la date de début."
+                ),
+            })
 
-    def __str__(self):
-        return f"{self.titre} - {self.date_debut}"
+        if self.places_total is not None:
+            if self.places_total < 1:
+                raise ValidationError({
+                    "places_total": (
+                        "Le nombre total de places doit être "
+                        "supérieur à zéro."
+                    ),
+                })
+
+            if self.places_restantes is not None:
+                if self.places_restantes < 0:
+                    raise ValidationError({
+                        "places_restantes": (
+                            "Le nombre de places restantes "
+                            "ne peut pas être négatif."
+                        ),
+                    })
+
+                if (
+                    self.places_total is not None
+                    and self.places_restantes is not None
+                    and self.places_restantes > self.places_total
+                ):
+                    raise ValidationError({
+                        "places_restantes": (
+                            "Les places restantes ne peuvent pas "
+                            "dépasser les places totales."
+                        ),
+                    })
+
+def save(self, *args, **kwargs):
+    # Initialisation uniquement lors de la création.
+    # Ne jamais réinitialiser les places d'un événement existant.
+    if self._state.adding and self.places_restantes is None:
+        self.places_restantes = self.places_total
+
+    super().save(*args, **kwargs)
+
 
     @property
     def image_url(self):
@@ -216,16 +247,16 @@ class Evenement(models.Model):
     def est_complet(self):
         return self.places_restantes <= 0
 
-class Meta:
-    verbose_name = "Événement"
-    verbose_name_plural = "Événements"
-    ordering = ['-date_debut']
-    constraints = [
+    class Meta:
+     verbose_name = "Événement"
+     verbose_name_plural = "Événements"
+     ordering = ['-date_debut']
+     constraints = [
         models.CheckConstraint(condition=Q(places_total__gte=1), name='evenement_places_total_positif'),
         models.CheckConstraint(condition=Q(places_restantes__gte=0), name='evenement_places_restantes_positif'),
         models.CheckConstraint(condition=Q(prix__gte=0), name='evenement_prix_positif'),
     ]
-    indexes = [
+     indexes = [
         models.Index(fields=['statut']),
         models.Index(fields=['date_debut']),
     ]
@@ -247,11 +278,11 @@ class ParticipationEvenement(models.Model):
     def __str__(self):
         return f"{self.client} - {self.evenement}"
 
-class Meta:
-    unique_together = ['evenement', 'client']
-    verbose_name = "Participation événement"
-    verbose_name_plural = "Participations événements"
-    indexes = [models.Index(fields=['statut'])]
+    class Meta:
+     unique_together = ['evenement', 'client']
+     verbose_name = "Participation événement"
+     verbose_name_plural = "Participations événements"
+     indexes = [models.Index(fields=['statut'])]
 
 
     # =============================================
@@ -309,11 +340,11 @@ class Produit(models.Model):
     def en_stock(self):
         return self.quantite_stock > 0
 
-class Meta:
-    verbose_name = "Produit"
-    verbose_name_plural = "Produits"
-    ordering = ['-created_at']
-    constraints = [
+    class Meta:
+     verbose_name = "Produit"
+     verbose_name_plural = "Produits"
+     ordering = ['-created_at']
+     constraints = [
         models.CheckConstraint(condition=Q(prix__gte=0), name='produit_prix_positif'),
         models.CheckConstraint(condition=Q(quantite_stock__gte=0), name='produit_stock_positif'),
         models.CheckConstraint(condition=Q(note__gte=0) & Q(note__lte=5), name='produit_note_entre_0_et_5'),
@@ -329,10 +360,10 @@ class ImageProduit(models.Model):
     def __str__(self):
         return f"{self.produit.nom} - Image {self.ordre}"
 
-class Meta:
-    verbose_name = "Image secondaire"
-    verbose_name_plural = "Images secondaires"
-    ordering = ['ordre']
+    class Meta:
+     verbose_name = "Image secondaire"
+     verbose_name_plural = "Images secondaires"
+     ordering = ['ordre']
 
 
 class AvisProduit(models.Model):
@@ -346,14 +377,14 @@ class AvisProduit(models.Model):
     def __str__(self):
         return f"{self.client} - {self.produit} - {self.note} étoiles"
 
-class Meta:
-    verbose_name = "Avis produit"
-    verbose_name_plural = "Avis produits"
-    ordering = ['-date_creation']
-    unique_together = ['produit', 'client']
-    constraints = [
+    class Meta:
+     verbose_name = "Avis produit"
+     verbose_name_plural = "Avis produits"
+     ordering = ['-date_creation']
+     unique_together = ['produit', 'client']
+     constraints = [
         models.CheckConstraint(condition=Q(note__gte=1) & Q(note__lte=5), name='avis_note_entre_1_et_5'),
-    ]
+     ]
 
 
     # =============================================
@@ -367,9 +398,9 @@ class Panier(models.Model):
     def __str__(self):
         return f"Panier de {self.client}"
 
-class Meta:
-    verbose_name = "Panier"
-    verbose_name_plural = "Paniers"
+    class Meta:
+     verbose_name = "Panier"
+     verbose_name_plural = "Paniers"
 
 
 class LignePanier(models.Model):
@@ -385,10 +416,10 @@ class LignePanier(models.Model):
     def __str__(self):
         return f"{self.produit} x {self.quantite}"
 
-class Meta:
-    verbose_name = "Ligne panier"
-    verbose_name_plural = "Lignes panier"
-    constraints = [
+    class Meta:
+     verbose_name = "Ligne panier"
+     verbose_name_plural = "Lignes panier"
+     constraints = [
         models.CheckConstraint(condition=Q(quantite__gte=1), name='ligne_panier_quantite_min'),
         models.CheckConstraint(condition=Q(prix_unitaire__gte=0), name='ligne_panier_prix_positif'),
     ]
@@ -416,11 +447,11 @@ class Commande(models.Model):
     def __str__(self):
         return f"Commande #{self.id} - {self.client}"
 
-class Meta:
-    verbose_name = "Commande"
-    verbose_name_plural = "Commandes"
-    ordering = ['-date_commande']
-    constraints = [
+    class Meta:
+     verbose_name = "Commande"
+     verbose_name_plural = "Commandes"
+     ordering = ['-date_commande']
+     constraints = [
         models.CheckConstraint(condition=Q(total__gte=0), name='commande_total_positif'),
     ]
 
@@ -438,9 +469,9 @@ class LigneCommande(models.Model):
     def __str__(self):
         return f"{self.produit} x {self.quantite}"
 
-class Meta:
-    verbose_name = "Ligne commande"
-    verbose_name_plural = "Lignes commande"
+    class Meta:
+     verbose_name = "Ligne commande"
+     verbose_name_plural = "Lignes commande"
 
 
     # =============================================
@@ -477,11 +508,11 @@ class RubriqueRelookingFemme(models.Model):
     def image_url(self):
         return self.image.url if self.image else None
 
-class Meta:
-    verbose_name = "Rubrique Relooking Femme"
-    verbose_name_plural = "Rubriques Relooking Femme"
-    ordering = ['ordre', 'nom']
-    constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_femme_prix_positif')]
+    class Meta:
+     verbose_name = "Rubrique Relooking Femme"
+     verbose_name_plural = "Rubriques Relooking Femme"
+     ordering = ['ordre', 'nom']
+     constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_femme_prix_positif')]
 
 
 class RubriqueRelookingHomme(models.Model):
@@ -514,11 +545,11 @@ class RubriqueRelookingHomme(models.Model):
     def image_url(self):
         return self.image.url if self.image else None
 
-class Meta:
-    verbose_name = "Rubrique Relooking Homme"
-    verbose_name_plural = "Rubriques Relooking Homme"
-    ordering = ['ordre', 'nom']
-    constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_homme_prix_positif')]
+    class Meta:
+     verbose_name = "Rubrique Relooking Homme"
+     verbose_name_plural = "Rubriques Relooking Homme"
+     ordering = ['ordre', 'nom']
+     constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='rubrique_homme_prix_positif')]
 
 
 class RubriqueAtelier(models.Model):
@@ -563,11 +594,11 @@ class RubriqueAtelier(models.Model):
     def image_url(self):
         return self.image.url if self.image else None
 
-class Meta:
-    verbose_name = "Atelier Relooking en Groupe"
-    verbose_name_plural = "Ateliers Relooking en Groupe"
-    ordering = ['ordre', 'nom']
-    constraints = [
+    class Meta:
+     verbose_name = "Atelier Relooking en Groupe"
+     verbose_name_plural = "Ateliers Relooking en Groupe"
+     ordering = ['ordre', 'nom']
+     constraints = [
         models.CheckConstraint(condition=Q(nb_personnes_min__lte=F('nb_personnes_max')), name='atelier_min_lte_max'),
     ]
 
@@ -614,11 +645,11 @@ class FormationEnLigne(models.Model):
     def image_url(self):
         return self.image.url if self.image else None
 
-class Meta:
-    verbose_name = "Formation en ligne"
-    verbose_name_plural = "Formations en ligne"
-    ordering = ['ordre', 'date_live']
-    constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='formation_prix_positif')]
+    class Meta:
+     verbose_name = "Formation en ligne"
+     verbose_name_plural = "Formations en ligne"
+     ordering = ['ordre', 'date_live']
+     constraints = [models.CheckConstraint(condition=Q(prix__gte=0), name='formation_prix_positif')]
 
 
 class CodeAccesFormation(models.Model):
@@ -646,11 +677,11 @@ class CodeAccesFormation(models.Model):
     def est_utilisable(self):
         return self.est_valide and self.date_utilisation is None
 
-class Meta:
-    verbose_name = "Code d'accès"
-    verbose_name_plural = "Codes d'accès"
-    ordering = ['-date_creation']
-    indexes = [models.Index(fields=['code']), models.Index(fields=['statut'])]
+    class Meta:
+     verbose_name = "Code d'accès"
+     verbose_name_plural = "Codes d'accès"
+     ordering = ['-date_creation']
+     indexes = [models.Index(fields=['code']), models.Index(fields=['statut'])]
 
 
 class InscriptionFormation(models.Model):
@@ -673,12 +704,12 @@ class InscriptionFormation(models.Model):
     def __str__(self):
         return f"{self.client} - {self.formation.titre}"
 
-class Meta:
-    verbose_name = "Inscription formation"
-    verbose_name_plural = "Inscriptions formations"
-    ordering = ['-date_inscription']
-    unique_together = ['formation', 'client']
-    indexes = [models.Index(fields=['statut'])]
+    class Meta:
+     verbose_name = "Inscription formation"
+     verbose_name_plural = "Inscriptions formations"
+     ordering = ['-date_inscription']
+     unique_together = ['formation', 'client']
+     indexes = [models.Index(fields=['statut'])]
 
 
     # =============================================
@@ -706,10 +737,10 @@ class MoyenPaiement(models.Model):
     def logo_url(self):
         return self.logo.url if self.logo else None
 
-class Meta:
-    verbose_name = "Moyen de paiement"
-    verbose_name_plural = "Moyens de paiement"
-    ordering = ['ordre']
+    class Meta:
+     verbose_name = "Moyen de paiement"
+     verbose_name_plural = "Moyens de paiement"
+     ordering = ['ordre']
 
 
 class TransactionPaiement(models.Model):
@@ -731,11 +762,11 @@ class TransactionPaiement(models.Model):
     def __str__(self):
         return f"{self.reference} - {self.get_statut_display()}"
 
-class Meta:
-    verbose_name = "Transaction de paiement"
-    verbose_name_plural = "Transactions de paiement"
-    ordering = ['-date_creation']
-    indexes = [models.Index(fields=['reference']), models.Index(fields=['statut'])]
+    class Meta:
+     verbose_name = "Transaction de paiement"
+     verbose_name_plural = "Transactions de paiement"
+     ordering = ['-date_creation']
+     indexes = [models.Index(fields=['reference']), models.Index(fields=['statut'])]
 
 
     # =============================================
@@ -766,7 +797,7 @@ class Promotion(models.Model):
     def save(self, *args, **kwargs):
         if self.code:
             self.code = self.code.strip().upper()
-            super().save(*args, **kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.code} - {self.get_type_display()}"
@@ -779,10 +810,10 @@ class Promotion(models.Model):
             and self.utilisation_actuelle < self.utilisation_max
         )
 
-class Meta:
-    verbose_name = "Promotion"
-    verbose_name_plural = "Promotions"
-    constraints = [
+    class Meta:
+     verbose_name = "Promotion"
+     verbose_name_plural = "Promotions"
+     constraints = [
         models.CheckConstraint(condition=Q(valeur__gt=0), name='promotion_valeur_positive'),
         models.CheckConstraint(condition=Q(date_fin__gt=F('date_debut')), name='promotion_dates_coherentes'),
     ]
@@ -793,12 +824,12 @@ class Wishlist(models.Model):
     produit = models.ForeignKey(Produit, on_delete=models.CASCADE)
     date_ajout = models.DateTimeField(auto_now_add=True)
 
-class Meta:
-    unique_together = ['client', 'produit']
-    verbose_name = "Liste de souhaits"
-    verbose_name_plural = "Listes de souhaits"
+    class Meta:
+     unique_together = ['client', 'produit']
+     verbose_name = "Liste de souhaits"
+     verbose_name_plural = "Listes de souhaits"
 
-    def __str__(self):
+     def __str__(self):
         return f"{self.client} - {self.produit}"
 
 
@@ -823,9 +854,9 @@ class RendezVous(models.Model):
     def __str__(self):
         return f"{self.client} - {self.date_rendez_vous}"
 
-class Meta:
-    verbose_name = "Rendez-vous"
-    verbose_name_plural = "Rendez-vous"
+    class Meta:
+     verbose_name = "Rendez-vous"
+     verbose_name_plural = "Rendez-vous"
 
 
 class Actualite(models.Model):
@@ -850,10 +881,10 @@ class Actualite(models.Model):
     def image_url(self):
         return self.image.url if self.image else None
 
-class Meta:
-    verbose_name = "Actualité"
-    verbose_name_plural = "Actualités"
-    ordering = ['-date_publication']
+    class Meta:
+     verbose_name = "Actualité"
+     verbose_name_plural = "Actualités"
+     ordering = ['-date_publication']
 
 
 class FAQ(models.Model):
@@ -866,10 +897,10 @@ class FAQ(models.Model):
     def __str__(self):
         return self.question
 
-class Meta:
-    verbose_name = "FAQ"
-    verbose_name_plural = "FAQ"
-    ordering = ['ordre']
+    class Meta:
+     verbose_name = "FAQ"
+     verbose_name_plural = "FAQ"
+     ordering = ['ordre']
 
 
     # =============================================
@@ -888,15 +919,15 @@ class Newsletter(models.Model):
     def save(self, *args, **kwargs):
         if self.email:
             self.email = self.email.strip().lower()
-            super().save(*args, **kwargs)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return self.email
 
-class Meta:
-    verbose_name = "Abonné newsletter"
-    verbose_name_plural = "Abonnés newsletter"
-    ordering = ['-date_abonnement']
+    class Meta:
+     verbose_name = "Abonné newsletter"
+     verbose_name_plural = "Abonnés newsletter"
+     ordering = ['-date_abonnement']
 
 
 class ContactMessage(models.Model):
@@ -918,10 +949,10 @@ class ContactMessage(models.Model):
     def __str__(self):
         return f"{self.prenom} {self.nom} - {self.get_sujet_display()}"
 
-class Meta:
-    verbose_name = "Message de contact"
-    verbose_name_plural = "Messages de contact"
-    ordering = ['-date_creation']
+    class Meta:
+     verbose_name = "Message de contact"
+     verbose_name_plural = "Messages de contact"
+     ordering = ['-date_creation']
 
 
 class Notification(models.Model):
@@ -940,10 +971,10 @@ class Notification(models.Model):
     def __str__(self):
         return f"{self.client} - {self.titre}"
 
-class Meta:
-    verbose_name = "Notification"
-    verbose_name_plural = "Notifications"
-    ordering = ['-date_creation']
+    class Meta:
+     verbose_name = "Notification"
+     verbose_name_plural = "Notifications"
+     ordering = ['-date_creation']
 
 
     # =============================================
@@ -965,10 +996,10 @@ class AdminLog(models.Model):
     def __str__(self):
         return f"{self.admin.username} - {self.action} - {self.model_name}"
 
-class Meta:
-    verbose_name = "Journal administrateur"
-    verbose_name_plural = "Journaux administrateur"
-    ordering = ['-created_at']
+    class Meta:
+     verbose_name = "Journal administrateur"
+     verbose_name_plural = "Journaux administrateur"
+     ordering = ['-created_at']
 
 
 class SiteSettings(models.Model):
@@ -995,9 +1026,9 @@ class SiteSettings(models.Model):
     def __str__(self):
         return self.site_name
 
-class Meta:
-    verbose_name = "Paramètre du site"
-    verbose_name_plural = "Paramètres du site"
+    class Meta:
+     verbose_name = "Paramètre du site"
+     verbose_name_plural = "Paramètres du site"
 
 
 class OTPCode(models.Model):
@@ -1008,17 +1039,20 @@ class OTPCode(models.Model):
     is_used = models.BooleanField(default=False)
 
     def __str__(self):
-        return f"{self.email} - {self.code} - {'Utilisé' if self.is_used else 'Valide'}"
+        return (
+        f"{self.email} - "
+        f"{'Utilisé' if self.is_used else 'Valide'}"
+    )
 
     @property
     def is_valid(self):
         return not self.is_used and timezone.now() < self.expires_at
 
-class Meta:
-    verbose_name = "Code OTP"
-    verbose_name_plural = "Codes OTP"
-    ordering = ['-created_at']
-    indexes = [models.Index(fields=['email', 'code'])]
+    class Meta:
+     verbose_name = "Code OTP"
+     verbose_name_plural = "Codes OTP"
+     ordering = ['-created_at']
+     indexes = [models.Index(fields=['email', 'code'])]
 
 
 class InscriptionRelooking(models.Model):
@@ -1045,7 +1079,7 @@ class InscriptionRelooking(models.Model):
     def __str__(self):
         return f"{self.prenom} {self.nom} - {self.type}"
 
-class Meta:
-    verbose_name = "Inscription Relooking"
-    verbose_name_plural = "Inscriptions Relooking"
-    ordering = ['-date_inscription']
+    class Meta:
+     verbose_name = "Inscription Relooking"
+     verbose_name_plural = "Inscriptions Relooking"
+     ordering = ['-date_inscription']

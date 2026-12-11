@@ -94,7 +94,8 @@ const AVATAR_COLORS = [
 const FALLBACK_IMAGE =
   'https://images.unsplash.com/photo-1469334031218-e382a71b716b?auto=format&fit=crop&w=800&q=80';
 
-// ─── Données ────────────────────────────────────────────────
+// ─── Données (Mock) ─────────────────────────────────────────
+// ✅ Modification : 'image' devient 'image_url' pour correspondre à l'API Django
 const ARTICLES = [
   {
     id: 1,
@@ -110,7 +111,7 @@ const ARTICLES = [
     views: 1234,
     likes: 89,
     comments: 23,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1539109136881-3be0616acf4b?auto=format&fit=crop&w=900&q=80',
     featured: true,
     tags: ['Mode', 'Tendances', 'Automne'],
@@ -128,7 +129,7 @@ const ARTICLES = [
     views: 856,
     likes: 67,
     comments: 15,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1595777457583-95e059d581b8?auto=format&fit=crop&w=900&q=80',
     featured: false,
     tags: ['Mariage', 'Robes', 'Conseils'],
@@ -146,7 +147,7 @@ const ARTICLES = [
     views: 2341,
     likes: 156,
     comments: 42,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1535632066927-ab7c9ab60908?auto=format&fit=crop&w=900&q=80',
     featured: false,
     tags: ['Accessoires', 'Tendances', 'Bijoux'],
@@ -164,7 +165,7 @@ const ARTICLES = [
     views: 1678,
     likes: 112,
     comments: 31,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1490481651871-ab68de25d43d?auto=format&fit=crop&w=900&q=80',
     featured: false,
     tags: ['Couleurs', 'Palette', 'Élégance'],
@@ -182,7 +183,7 @@ const ARTICLES = [
     views: 945,
     likes: 78,
     comments: 19,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1566206091556-7f2bf6f0b9ae?auto=format&fit=crop&w=900&q=80',
     featured: true,
     tags: ['Relooking', 'Garde-robe', 'Style'],
@@ -200,7 +201,7 @@ const ARTICLES = [
     views: 734,
     likes: 56,
     comments: 14,
-    image:
+    image_url:
       'https://images.unsplash.com/photo-1509319117193-57bab727e09d?auto=format&fit=crop&w=900&q=80',
     featured: false,
     tags: ['Designers', 'Créateurs', 'Mode'],
@@ -495,10 +496,11 @@ const EleganceTimesOnline = () => {
                   }}
                 >
                   <Box sx={{ position: 'relative', overflow: 'hidden' }}>
+                    {/* ✅ Utilisation de image_url */}
                     <CardMedia
                       component="img"
                       className="featured-img"
-                      image={featuredArticle.image}
+                      image={featuredArticle.image_url}
                       alt={featuredArticle.title}
                       onError={handleImageError}
                       sx={{
@@ -847,10 +849,11 @@ const EleganceTimesOnline = () => {
                             bgcolor: T.ivoryDeep,
                           }}
                         >
+                          {/* ✅ Utilisation de article.image_url */}
                           <CardMedia
                             component="img"
                             className="article-img"
-                            image={article.image}
+                            image={article.image_url}
                             alt={article.title}
                             onError={handleImageError}
                             sx={{
@@ -1265,9 +1268,10 @@ const EleganceTimesOnline = () => {
                       },
                     }}
                   >
+                    {/* ✅ Utilisation de article.image_url */}
                     <Box
                       component="img"
-                      src={article.image}
+                      src={article.image_url}
                       alt={article.title}
                       onError={handleImageError}
                       sx={{

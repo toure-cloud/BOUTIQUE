@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../../context/AuthContext";
+import { getImageUrl } from "../../../lib/media";
 import {
   Box, Typography, Button, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Chip, IconButton, CircularProgress, Alert, TextField,
@@ -917,13 +918,9 @@ const FormationsList = () => {
                                   bgcolor: C.surfaceAlt,
                                   borderRadius: 2,
                                 }}
-                                src={
-                                  formation.image
-                                    ? `${import.meta.env.VITE_MEDIA_URL}${formation.image}`
-                                    : undefined
-                                }
+                                src={formation.image_url || undefined}
                               >
-                                {!formation.image && (
+                                {!formation.image_url && (
                                   <School sx={{ color: C.subtle }} />
                                 )}
                               </Avatar>

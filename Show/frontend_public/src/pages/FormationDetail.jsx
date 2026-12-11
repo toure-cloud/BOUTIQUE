@@ -287,7 +287,7 @@ const FormationDetail = () => {
           titre: formation.titre,
           video_url: formation.video_url,
           replay_url: formation.replay_url,
-          image: formation.image,
+          image_url: formation.image_url, // ✅ Correction ici : on stocke image_url
         },
         code_acces: code,
         client: {
@@ -412,13 +412,10 @@ const FormationDetail = () => {
           overflow: "hidden",
         }}
       >
+        {/* ✅ Utilisation de formation.image_url */}
         <Box
           component="img"
-          src={
-            formation.image
-              ? `${import.meta.env.VITE_MEDIA_URL}${formation.image}`
-              : heroImage
-          }
+          src={formation.image_url || heroImage}
           alt={formation.titre}
           sx={{
             position: "absolute",

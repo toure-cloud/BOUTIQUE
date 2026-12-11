@@ -879,6 +879,53 @@ class InscriptionFormationViewSet(viewsets.ModelViewSet):
         permission_classes=[AllowAny],
         throttle_classes=[VerifierCodeThrottle],
     )
+    @action(detail=True, methods=["post"])
+    def generer_code(self, request, pk=None):
+        try:
+            with transaction.atomic():
+               inscription = self.get_object()
+
+            # Vérifier si un code existe déjà
+            if inscription.code_acces:
+                return Response(
+                    {"success": False, "message": "Un code d'accès existe déjà pour cette inscription."},
+                    status=400,
+                )
+
+            # Générer un code unique (la fonction generate_unique_code existe déjà dans votre fichier)
+            code_str = generate_unique_code(CodeAccesFormation, length=8)
+
+            # Date d'expiration (ex: 30 jours à partir de maintenant)
+            expiration = timezone.now() + timedelta(days=30)
+
+            # Créer le code d'accès
+            code_acces = CodeAccesFormation.objects.create(
+                formation=inscription.formation,
+                client=inscription.client,
+                code=code_str,
+                statut='ACTIF',
+                date_expiration=expiration,
+                montant_paye=inscription.montant,
+                reference_paiement=inscription.reference_paiement or generate_reference("PAY")
+            )
+
+            # Lier le code à l'inscription et valider le paiement
+            inscription.code_acces = code_acces
+            inscription.statut = "PAYEE"
+            inscription.save(update_fields=["code_acces", "statut"])
+
+            return Response(
+                {
+                    "success": True,
+                    "message": "Code généré et inscription validée avec succès.",
+                    "code": code_str,
+                    "data": self.get_serializer(inscription).data,
+                }
+            )
+        except Exception:
+           logger.exception("Erreur generer_code")
+           return Response({"error": "Erreur serveur"}, status=500)
+       
     def verifier_code(self, request, pk=None):
         try:
             code = request.data.get("code")

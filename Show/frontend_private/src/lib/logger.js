@@ -1,71 +1,33 @@
-const isDev = import.meta.env.DEV;
-const SENSITIVE_KEYWORDS = [
-  'password',
-  'access',
-  'refresh',
-  'token',
-  'authorization',
-  'secret',
-  'apikey',
-  'api_key',
-  'otp',
-  'credential',
-];
+const isProduction = import.meta.env.PROD;
 
-function isSensitiveKey(key) {
-  const k = String(key).toLowerCase();
-  return SENSITIVE_KEYWORDS.some((s) => k.includes(s));
+function sanitizeDetails(details) {
+  if (!details || typeof details !== "object") {
+    return undefined;
+  }
+  return {
+    status: details.status ?? null,
+    code: details.code ?? null,
+    method: details.method ?? null,
+    url: details.url ?? null,
+  };
 }
 
-/**
- * Masque récursivement les valeurs sensibles d'un objet.
- * Ex: { access: "eyJ...", user: "Tibetia" } → { access: "***", user: "Tibetia" }
- */
-function mask(value, depth = 0) {
-  if (depth > 4) return '[deep]';
-  if (value === null || value === undefined) return value;
-  if (typeof value !== 'object') return value;
-  if (value instanceof Error) {
-    return { name: value.name, message: value.message };
-  }
-  if (Array.isArray(value)) {
-    return value.map((v) => mask(v, depth + 1));
-  }
+const createLogMethod = (consoleMethod) => (message, details = undefined) => {
+  if (isProduction) return; // Pas de logs en production
 
-  const out = {};
-  for (const [k, v] of Object.entries(value)) {
-    if (isSensitiveKey(k)) {
-      out[k] = '***';
-    } else if (typeof v === 'object') {
-      out[k] = mask(v, depth + 1);
-    } else {
-      out[k] = v;
-    }
+  const safeDetails = sanitizeDetails(details);
+  if (safeDetails) {
+    consoleMethod(message, safeDetails);
+  } else {
+    consoleMethod(message);
   }
-  return out;
-}
-
-function safeArgs(args) {
-  return args.map((a) => (typeof a === 'object' && a !== null ? mask(a) : a));
-}
+};
 
 export const logger = {
-  log: (...args) => {
-    if (!isDev) return;
-    console.log(...safeArgs(args));
-  },
-  info: (...args) => {
-    if (!isDev) return;
-    console.info(...safeArgs(args));
-  },
-  warn: (...args) => {
-    if (!isDev) return;
-    console.warn(...safeArgs(args));
-  },
-  error: (...args) => {
-    if (!isDev) return;
-    console.error(...safeArgs(args));
-  },
+  log: createLogMethod(console.log), // ✅ AJOUTÉ ICI
+  info: createLogMethod(console.info),
+  warn: createLogMethod(console.warn),
+  error: createLogMethod(console.error),
 };
 
 export default logger;

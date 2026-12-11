@@ -3,6 +3,7 @@ from django.utils import timezone
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.core.validators import validate_email
+from rest_framework.viewsets import ReadOnlyModelViewSet
 from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import (
     Coach, Forfait, Client, RendezVous, Evenement, ParticipationEvenement,
@@ -309,12 +310,17 @@ class ProduitSerializer(serializers.ModelSerializer):
 
     # ✅ AJOUTÉ : stock accepté en écriture (POST/PUT/PATCH),
     # jamais renvoyé en lecture (l'API publique n'expose que `en_stock`).
+    
     quantite_stock = serializers.IntegerField(
-        
-        required=False,
-        min_value=1,
-        default=0,
-    )
+    required=False,
+    min_value=0,
+    max_value=100000,
+    write_only=True,
+    error_messages={
+        'min_value': "La quantité en stock ne peut pas être négative.",
+        'max_value': "La quantité en stock ne peut pas dépasser 100 000.",
+    })
+
 
     class Meta:
         model = Produit
@@ -334,6 +340,7 @@ class ProduitSerializer(serializers.ModelSerializer):
         if obj.image_principale:
             return request.build_absolute_uri(obj.image_principale.url) if request else obj.image_principale.url
         return None
+    
 
     def get_note_formatee(self, obj):
         return f"{obj.note}/5"
@@ -347,13 +354,36 @@ class ProduitSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, data):
-        prix = data.get('prix') or getattr(self.instance, 'prix', None)
-        prix_promo = data.get('prix_promotion') or getattr(self.instance, 'prix_promotion', None)
-        if prix and prix_promo and prix_promo >= prix:
-            raise serializers.ValidationError({
-                'prix_promotion': "Le prix promotionnel doit être inférieur au prix normal."
-            })
+        prix = data.get(
+        "prix",
+              getattr(self.instance, "prix", None),
+    )
+
+        prix_promotion = data.get(
+        "prix_promotion",
+            getattr(self.instance, "prix_promotion", None),
+    )
+
+        est_en_promotion = data.get(
+        "est_en_promotion",
+            getattr(self.instance, "est_en_promotion", False),
+    )
+
+        if (
+         est_en_promotion
+         and prix_promotion is not None
+         and prix is not None
+         and prix_promotion >= prix
+    ):
+         raise serializers.ValidationError({
+            "prix_promotion": (
+                "Le prix promotionnel doit être inférieur "
+                "au prix normal."
+            )
+        })
+
         return data
+
 
 
 class AvisProduitSerializer(serializers.ModelSerializer):
@@ -515,21 +545,25 @@ class RubriqueAtelierSerializer(RubriqueRelookingFemmeSerializer):
 # ✅ FORMATIONS EN LIGNE & INSCRIPTIONS
 # =============================================
 class FormationEnLigneSerializer(serializers.ModelSerializer):
-    prix_formate = serializers.ReadOnlyField()
+    prix_formate    = serializers.ReadOnlyField()
+    est_live        = serializers.ReadOnlyField()
+    est_replay      = serializers.ReadOnlyField()
+    statut_display  = serializers.CharField(source='get_statut_display', read_only=True)
+
+    # Upload en écriture uniquement, optionnel
+    image = serializers.ImageField(required=False, allow_null=True, write_only=True)
+    # URL absolue en lecture
     image_url = serializers.SerializerMethodField()
-    est_live = serializers.ReadOnlyField()
-    est_replay = serializers.ReadOnlyField()
-    statut_display = serializers.CharField(source='get_statut_display', read_only=True)
 
     class Meta:
         model = FormationEnLigne
         fields = [
-            'id', 'titre', 'description', 'description_detail', 'prix',
-            'prix_formate', 'duree', 'statut', 'statut_display',
-            'date_live', 'image_url', 'video_url', 'replay_url',
-            'est_actif', 'ordre', 'est_live', 'est_replay',
-            'created_at', 'updated_at',
-        ]
+        'id', 'titre', 'description', 'description_detail', 'prix',
+        'prix_formate', 'duree', 'statut', 'statut_display',
+        'date_live', 'image_url', 'image',
+        'video_url', 'replay_url', 'est_actif', 'ordre',
+        'est_live', 'est_replay', 'created_at', 'updated_at',
+    ]
         read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
@@ -753,26 +787,45 @@ class NotificationSerializer(serializers.ModelSerializer):
     def get_date_formatee(self, obj):
         return obj.date_creation.strftime('%d/%m/%Y à %H:%M')
 
-
 # =============================================
 # ✅ ADMIN & CONFIGURATION
 # =============================================
 class AdminLogSerializer(serializers.ModelSerializer):
-    admin_username = serializers.CharField(source='admin.username', read_only=True)
-    action_display = serializers.CharField(source='get_action_display', read_only=True)
+    admin_username = serializers.CharField(
+        source="admin.username",
+        read_only=True,
+    )
+
+    action_display = serializers.CharField(
+        source="get_action_display",
+        read_only=True,
+    )
+
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = AdminLog
-        fields = [
-            'id', 'admin', 'admin_username', 'action', 'action_display',
-            'model_name', 'object_id', 'details', 'ip_address',
-            'created_at', 'date_formatee',
-        ]
-        read_only_fields = '__all__'
+      model = AdminLog
+      fields = [
+        "id",
+        "admin",
+        "admin_username",
+        "action",
+        "action_display",
+        "model_name",
+        "object_id",
+        "details",
+        "ip_address",
+        "created_at",
+        "date_formatee",
+    ]
+
+      read_only_fields = fields
 
     def get_date_formatee(self, obj):
-        return obj.created_at.strftime('%d/%m/%Y à %H:%M')
+        return obj.created_at.strftime(
+            "%d/%m/%Y à %H:%M"
+        )
+
 
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
