@@ -15,10 +15,9 @@ import {
   Event, VideoLibrary, Dashboard as DashboardIcon, Edit,
 } from "@mui/icons-material";
 import { adminService } from "../../../services/adminService";
+// ✅ IMPORT AJOUTÉ
+import { getMediaUrl } from "../../../lib/media";
 
-// ═══════════════════════════════════════════════════════════════
-// PALETTE (Identique à NouveauProduit)
-// ═══════════════════════════════════════════════════════════════
 const C = {
   sideBg: "#0F172A", sideText: "#94A3B8", sideActive: "#818CF8",
   sideHover: "rgba(129, 140, 248, 0.08)", bg: "#F8FAFC",
@@ -67,7 +66,6 @@ const fieldSx = {
   },
 };
 
-// ── Sidebar (Identique) ──
 const Sidebar = ({ open, navigate, location, user, onLogout }) => {
   const isActive = (item) => {
     if (item.exact) return location.pathname === item.path || location.pathname === "/admin/";
@@ -112,7 +110,6 @@ const Sidebar = ({ open, navigate, location, user, onLogout }) => {
   );
 };
 
-// ── TopBar (Identique) ──
 const TopBar = ({ open, onToggle, currentTime, title }) => {
   return (
     <Box sx={{ height: 64, display: "flex", alignItems: "center", justifyContent: "space-between", px: { xs: 2, md: 3.5 }, bgcolor: C.surface, borderBottom: `1px solid ${C.border}`, position: "sticky", top: 0, zIndex: 100, boxShadow: "0 1px 3px rgba(15,23,42,0.03)" }}>
@@ -127,13 +124,10 @@ const TopBar = ({ open, onToggle, currentTime, title }) => {
   );
 };
 
-// ═══════════════════════════════════════════════════════════════
-// MAIN — ModifierProduit
-// ═══════════════════════════════════════════════════════════════
 const ModifierProduit = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { id } = useParams(); // ✅ Récupération de l'ID dans l'URL
+  const { id } = useParams();
   const { user, isAdmin, logout, loading: authLoading } = useAuth();
   
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -176,7 +170,6 @@ const ModifierProduit = () => {
   };
   const taillesDisponibles = getTaillesByCategorie(formData.categorie);
 
-  // ✅ CHARGEMENT DES DONNÉES EXISTANTES
   useEffect(() => {
     const fetchProduit = async () => {
       try {
@@ -193,7 +186,8 @@ const ModifierProduit = () => {
           prix_promotion: data.prix_promotion || "",
         });
         if (data.image_url) {
-          setMainImagePreview(data.image_url);
+          // ✅ UTILISATION DE getMediaUrl ICI
+          setMainImagePreview(getMediaUrl(data.image_url));
         }
       } catch (err) {
         setError({ general: "Impossible de charger les données du produit." });
@@ -253,7 +247,6 @@ const ModifierProduit = () => {
     if (!formData.prix || parseFloat(formData.prix) <= 0) errors.prix = "Le prix doit être > 0";
     if (!formData.categorie) errors.categorie = "La catégorie est requise";
     
-    // ✅ VALIDATION STRICTE DU STOCK
     if (!formData.quantite_stock || parseInt(formData.quantite_stock) < 1) {
       errors.quantite_stock = "La quantité doit être d'au moins 1";
     }
@@ -292,7 +285,6 @@ const ModifierProduit = () => {
         formDataToSend.append("prix_promotion", formData.prix_promotion);
       }
       
-      // ✅ On n'ajoute l'image QUE si l'utilisateur en a choisi une nouvelle
       if (mainImage) {
         formDataToSend.append("image_principale", mainImage);
       }
@@ -319,7 +311,6 @@ const ModifierProduit = () => {
   if (authLoading || loadingData) return <Box sx={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center' }}><CircularProgress /></Box>;
   if (!isAdmin) return null;
 
-  // ✅ ÉCRAN DE SUCCÈS
   if (success) {
     return (
       <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg }}>
@@ -336,7 +327,6 @@ const ModifierProduit = () => {
     );
   }
 
-  // ✅ FORMULAIRE
   return (
     <Box sx={{ display: "flex", minHeight: "100vh", bgcolor: C.bg }}>
       <Sidebar open={sidebarOpen} navigate={navigate} location={location} user={user} onLogout={handleLogout} />
@@ -360,7 +350,6 @@ const ModifierProduit = () => {
             <form onSubmit={handleSubmit}>
               <Grid container spacing={2.5}>
                 
-                {/* Image principale */}
                 <Grid item xs={12} md={6}>
                   <Typography sx={{ fontWeight: 650, fontSize: "0.85rem", mb: 1 }}>Image principale</Typography>
                   <Box onClick={() => document.getElementById("image-principale")?.click()} sx={{ border: `2px dashed ${C.border}`, borderRadius: 3, p: 2.5, minHeight: 200, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", cursor: "pointer", bgcolor: C.surfaceAlt, "&:hover": { borderColor: C.violet } }}>
@@ -380,7 +369,6 @@ const ModifierProduit = () => {
                   </Box>
                 </Grid>
 
-                {/* Images secondaires (simplifié pour la modification) */}
                 <Grid item xs={12} md={6}>
                   <Typography sx={{ fontWeight: 650, fontSize: "0.85rem", mb: 1 }}>Images supplémentaires</Typography>
                   <Box sx={{ border: `2px dashed ${C.border}`, borderRadius: 3, p: 2, minHeight: 200, bgcolor: C.surfaceAlt, display: "flex", alignItems: "center", justifyContent: "center" }}>

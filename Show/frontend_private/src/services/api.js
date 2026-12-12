@@ -41,7 +41,7 @@ if (
   );
 }
 
-const API_URL = `${API_BASE.replace(/\/+$/, "")}/api`;
+const API_URL = `${API_BASE.replace(/\/+$/, "")}`;
 
 const ACCESS_TOKEN_KEY = "access_token";
 const REFRESH_TOKEN_KEY = "refresh_token";

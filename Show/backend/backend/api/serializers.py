@@ -3,7 +3,6 @@ from django.utils import timezone
 from rest_framework import serializers
 from django.contrib.auth.models import User
 from django.core.validators import validate_email
-from rest_framework.viewsets import ReadOnlyModelViewSet
 from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import (
     Coach, Forfait, Client, RendezVous, Evenement, ParticipationEvenement,
@@ -14,6 +13,18 @@ from .models import (
     Wishlist, Actualite, FAQ, Newsletter, ContactMessage,
     Notification, AdminLog, SiteSettings, OTPCode, InscriptionRelooking
 )
+
+# =============================================
+# ✅ HELPER POUR LES URLS DE MÉDIAS
+# =============================================
+def get_media_url(field):
+    """
+    Renvoie toujours le chemin relatif (ex: /media/formations/xxx.jpg).
+    Le frontend se chargera de le préfixer avec VITE_MEDIA_URL.
+    """
+    if not field:
+        return None
+    return field.url
 
 
 # =============================================
@@ -67,30 +78,26 @@ class EmailValidationMixin:
         return value
 
 
-# =============================================
-# ✅ AUTHENTIFICATION & UTILISATEURS
-# =============================================
+    # =============================================
+    # ✅ AUTHENTIFICATION & UTILISATEURS
+    # =============================================
 class UserSerializer(serializers.ModelSerializer):
     class Meta:
-        model = User
-        fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_superuser']
-        read_only_fields = ['id', 'is_staff', 'is_superuser']
+      model = User
+      fields = ['id', 'username', 'email', 'first_name', 'last_name', 'is_staff', 'is_superuser']
+      read_only_fields = ['id', 'is_staff', 'is_superuser']
 
 
 class ClientSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer):
-    """
-    Serializer pour afficher un client.
-    ✅ Ne contient AUCUN champ sensible (password, api_token, user_data).
-    """
     full_name = serializers.SerializerMethodField()
 
     class Meta:
-        model = Client
-        fields = [
-            'id', 'nom', 'prenom', 'full_name',
-            'email', 'telephone', 'adresse', 'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+      model = Client
+      fields = [
+        'id', 'nom', 'prenom', 'full_name',
+        'email', 'telephone', 'adresse', 'created_at', 'updated_at',
+      ]
+      read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_full_name(self, obj):
         return f"{obj.prenom} {obj.nom}"
@@ -109,26 +116,26 @@ class ClientRegisterSerializer(NameValidationMixin, PhoneValidationMixin, EmailV
     )
 
     class Meta:
-        model = Client
-        fields = ['id', 'nom', 'prenom', 'email', 'telephone', 'adresse', 'password']
-        extra_kwargs = {
-            'adresse': {'required': False, 'allow_blank': True},
+       model = Client
+       fields = ['id', 'nom', 'prenom', 'email', 'telephone', 'adresse', 'password']
+       extra_kwargs = {
+        'adresse': {'required': False, 'allow_blank': True},
         }
 
-    def validate_email(self, value):
-        value = super().validate_email(value)
-        if Client.objects.filter(email=value).exists():
+       def validate_email(self, value):
+         value = super().validate_email(value)
+         if Client.objects.filter(email=value).exists():
             raise serializers.ValidationError("Un compte avec cet email existe déjà.")
-        return value
+         return value
 
-    def validate_password(self, value):
-        if len(value) < 8:
+       def validate_password(self, value):
+         if len(value) < 8:
             raise serializers.ValidationError("Le mot de passe doit contenir au moins 8 caractères.")
-        if not re.search(r'[A-Za-z]', value):
+         if not re.search(r'[A-Za-z]', value):
             raise serializers.ValidationError("Le mot de passe doit contenir au moins une lettre.")
-        if not re.search(r'\d', value):
+         if not re.search(r'\d', value):
             raise serializers.ValidationError("Le mot de passe doit contenir au moins un chiffre.")
-        return value
+         return value
 
 
 class ClientLoginSerializer(serializers.Serializer):
@@ -143,32 +150,29 @@ class OTPCodeSerializer(serializers.ModelSerializer):
     is_valid = serializers.ReadOnlyField()
 
     class Meta:
-        model = OTPCode
-        fields = ['id', 'email', 'code', 'created_at', 'expires_at', 'is_used', 'is_valid']
-        read_only_fields = ['id', 'created_at', 'expires_at', 'is_used']
+     model = OTPCode
+     fields = ['id', 'email', 'code', 'created_at', 'expires_at', 'is_used', 'is_valid']
+     read_only_fields = ['id', 'created_at', 'expires_at', 'is_used']
 
 
-# =============================================
-# ✅ COACH & FORFAITS
-# =============================================
+    # =============================================
+    # ✅ COACH & FORFAITS
+    # =============================================
 class CoachSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer):
     photo_url = serializers.SerializerMethodField()
     full_name = serializers.SerializerMethodField()
 
-    class Meta:
-        model = Coach
-        fields = [
-            'id', 'nom', 'prenom', 'full_name', 'bio', 'photo', 'photo_url',
-            'email', 'telephone', 'specialites', 'experience',
-            'facebook', 'instagram', 'linkedin', 'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+class Meta:
+    model = Coach
+    fields = [
+        'id', 'nom', 'prenom', 'full_name', 'bio', 'photo', 'photo_url',
+        'email', 'telephone', 'specialites', 'experience',
+        'facebook', 'instagram', 'linkedin', 'created_at', 'updated_at',
+    ]
+    read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_photo_url(self, obj):
-        request = self.context.get('request')
-        if obj.photo:
-            return request.build_absolute_uri(obj.photo.url) if request else obj.photo.url
-        return None
+        return get_media_url(obj.photo)
 
     def get_full_name(self, obj):
         return f"{obj.prenom} {obj.nom}"
@@ -176,8 +180,8 @@ class CoachSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidation
 
 class ForfaitSerializer(serializers.ModelSerializer):
     class Meta:
-        model = Forfait
-        fields = '__all__'
+     model = Forfait
+     fields = '__all__'
 
     def validate_prix(self, value):
         if value is not None and value < 0:
@@ -185,17 +189,17 @@ class ForfaitSerializer(serializers.ModelSerializer):
         return value
 
 
-# =============================================
-# ✅ RENDEZ-VOUS
-# =============================================
+    # =============================================
+    # ✅ RENDEZ-VOUS
+    # =============================================
 class RendezVousSerializer(serializers.ModelSerializer):
     client_name = serializers.CharField(source='client.full_name', read_only=True)
     coach_name = serializers.CharField(source='coach.full_name', read_only=True)
 
     class Meta:
-        model = RendezVous
-        fields = '__all__'
-        read_only_fields = ['id']
+     model = RendezVous
+     fields = '__all__'
+     read_only_fields = ['id']
 
     def validate_date_rendez_vous(self, value):
         if value and value < timezone.now():
@@ -203,29 +207,26 @@ class RendezVousSerializer(serializers.ModelSerializer):
         return value
 
 
-# =============================================
-# ✅ ÉVÉNEMENTS
-# =============================================
+    # =============================================
+    # ✅ ÉVÉNEMENTS
+    # =============================================
 class EvenementSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
     places_restantes = serializers.IntegerField(read_only=True)
     est_complet = serializers.SerializerMethodField()
 
     class Meta:
-        model = Evenement
-        fields = [
-            'id', 'titre', 'theme', 'description', 'date_debut', 'date_fin',
-            'lieu', 'places_total', 'places_restantes', 'prix', 'image',
-            'image_url', 'statut', 'est_gratuit', 'est_complet',
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'places_restantes', 'created_at', 'updated_at']
+     model = Evenement
+     fields = [
+        'id', 'titre', 'theme', 'description', 'date_debut', 'date_fin',
+        'lieu', 'places_total', 'places_restantes', 'prix', 'image',
+        'image_url', 'statut', 'est_gratuit', 'est_complet',
+        'created_at', 'updated_at',
+    ]
+    read_only_fields = ['id', 'places_restantes', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image:
-            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-        return None
+        return get_media_url(obj.image)
 
     def get_est_complet(self, obj):
         return obj.places_restantes <= 0
@@ -243,12 +244,7 @@ class EvenementSerializer(serializers.ModelSerializer):
         return data
 
 
-class ParticipationEvenementSerializer(
-    NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer
-):
-    """
-    ✅ SÉCURISÉ : ne renvoie PAS les données complètes du client (pas de client_details).
-    """
+class ParticipationEvenementSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer):
     evenement_details = EvenementSerializer(source='evenement', read_only=True)
 
     nom = serializers.CharField(write_only=True, required=False)
@@ -259,12 +255,12 @@ class ParticipationEvenementSerializer(
     message = serializers.CharField(write_only=True, required=False, allow_blank=True)
 
     class Meta:
-        model = ParticipationEvenement
-        fields = [
-            'id', 'evenement', 'evenement_details', 'date_inscription', 'statut', 'notes',
-            'nom', 'prenom', 'email', 'telephone', 'nombre_places', 'message',
-        ]
-        read_only_fields = ['id', 'date_inscription', 'statut']
+     model = ParticipationEvenement
+     fields = [
+        'id', 'evenement', 'evenement_details', 'date_inscription', 'statut', 'notes',
+        'nom', 'prenom', 'email', 'telephone', 'nombre_places', 'message',
+     ]
+     read_only_fields = ['id', 'date_inscription', 'statut']
 
     def validate(self, data):
         evenement = data.get('evenement') or getattr(self.instance, 'evenement', None)
@@ -275,31 +271,22 @@ class ParticipationEvenementSerializer(
         return data
 
 
-# =============================================
-# ✅ PRODUITS & BOUTIQUE
-# =============================================
+    # =============================================
+    # ✅ PRODUITS & BOUTIQUE
+    # =============================================
 class ImageProduitSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
 
     class Meta:
-        model = ImageProduit
-        fields = ['id', 'image_url', 'ordre']
-        read_only_fields = ['id']
+     model = ImageProduit
+     fields = ['id', 'image_url', 'ordre']
+     read_only_fields = ['id']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image:
-            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-        return None
+        return get_media_url(obj.image)
 
 
 class ProduitSerializer(serializers.ModelSerializer):
-    """
-    ✅ SÉCURISÉ :
-        - 'quantite_stock' accepté en écriture uniquement (write_only),
-          jamais renvoyé en lecture (l'API publique expose 'en_stock' booléen)
-        - 'image_principale' (chemin brut) retiré (doublon de 'image_url')
-    """
     image_principale = serializers.ImageField(write_only=True, required=False)
     image_url = serializers.SerializerMethodField()
     prix_actuel = serializers.ReadOnlyField()
@@ -308,39 +295,30 @@ class ProduitSerializer(serializers.ModelSerializer):
     note_formatee = serializers.SerializerMethodField()
     en_stock = serializers.SerializerMethodField()
 
-    # ✅ AJOUTÉ : stock accepté en écriture (POST/PUT/PATCH),
-    # jamais renvoyé en lecture (l'API publique n'expose que `en_stock`).
-    
     quantite_stock = serializers.IntegerField(
-    required=False,
-    min_value=0,
-    max_value=100000,
-    write_only=True,
-    error_messages={
-        'min_value': "La quantité en stock ne peut pas être négative.",
-        'max_value': "La quantité en stock ne peut pas dépasser 100 000.",
-    })
-
+        required=False,
+        min_value=0,
+        max_value=100000,
+        write_only=True,
+        error_messages={
+            'min_value': "La quantité en stock ne peut pas être négative.",
+            'max_value': "La quantité en stock ne peut pas dépasser 100 000.",
+        })
 
     class Meta:
-        model = Produit
-        fields = [
-            'id', 'nom', 'description', 'prix', 'prix_actuel', 'prix_formate',
-            'categorie', 'image_url', 'taille', 'est_disponible', 'en_stock',
-            'est_en_promotion', 'prix_promotion', 'note', 'note_formatee',
-            'nb_avis', 'model_3d_url', 'images_secondaires',
-            'image_principale',
-            'quantite_stock',  # ✅ write_only
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'note', 'nb_avis', 'created_at', 'updated_at']
+     model = Produit
+     fields = [
+        'id', 'nom', 'description', 'prix', 'prix_actuel', 'prix_formate',
+        'categorie', 'image_url', 'taille', 'est_disponible', 'en_stock',
+        'est_en_promotion', 'prix_promotion', 'note', 'note_formatee',
+        'nb_avis', 'model_3d_url', 'images_secondaires',
+        'image_principale', 'quantite_stock',
+        'created_at', 'updated_at',
+     ]
+     read_only_fields = ['id', 'note', 'nb_avis', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image_principale:
-            return request.build_absolute_uri(obj.image_principale.url) if request else obj.image_principale.url
-        return None
-    
+        return get_media_url(obj.image_principale)
 
     def get_note_formatee(self, obj):
         return f"{obj.note}/5"
@@ -354,36 +332,16 @@ class ProduitSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, data):
-        prix = data.get(
-        "prix",
-              getattr(self.instance, "prix", None),
-    )
+        prix = data.get("prix", getattr(self.instance, "prix", None))
+        prix_promotion = data.get("prix_promotion", getattr(self.instance, "prix_promotion", None))
+        est_en_promotion = data.get("est_en_promotion", getattr(self.instance, "est_en_promotion", False))
 
-        prix_promotion = data.get(
-        "prix_promotion",
-            getattr(self.instance, "prix_promotion", None),
-    )
-
-        est_en_promotion = data.get(
-        "est_en_promotion",
-            getattr(self.instance, "est_en_promotion", False),
-    )
-
-        if (
-         est_en_promotion
-         and prix_promotion is not None
-         and prix is not None
-         and prix_promotion >= prix
-    ):
-         raise serializers.ValidationError({
-            "prix_promotion": (
-                "Le prix promotionnel doit être inférieur "
-                "au prix normal."
-            )
-        })
+        if est_en_promotion and prix_promotion is not None and prix is not None and prix_promotion >= prix:
+            raise serializers.ValidationError({
+                "prix_promotion": "Le prix promotionnel doit être inférieur au prix normal."
+            })
 
         return data
-
 
 
 class AvisProduitSerializer(serializers.ModelSerializer):
@@ -391,12 +349,12 @@ class AvisProduitSerializer(serializers.ModelSerializer):
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = AvisProduit
-        fields = [
-            'id', 'produit', 'client', 'client_name', 'note',
-            'commentaire', 'date_creation', 'date_formatee', 'est_approuve',
-        ]
-        read_only_fields = ['id', 'client', 'date_creation', 'est_approuve']
+     model = AvisProduit
+     fields = [
+        'id', 'produit', 'client', 'client_name', 'note',
+        'commentaire', 'date_creation', 'date_formatee', 'est_approuve',
+     ]
+     read_only_fields = ['id', 'client', 'date_creation', 'est_approuve']
 
     def get_date_formatee(self, obj):
         return obj.date_creation.strftime('%d/%m/%Y')
@@ -407,9 +365,9 @@ class AvisProduitSerializer(serializers.ModelSerializer):
         return value
 
 
-# =============================================
-# ✅ PANIER & COMMANDES
-# =============================================
+    # =============================================
+    # ✅ PANIER & COMMANDES
+    # =============================================
 class LignePanierSerializer(serializers.ModelSerializer):
     sous_total = serializers.ReadOnlyField()
     produit_nom = serializers.CharField(source='produit.nom', read_only=True)
@@ -418,17 +376,16 @@ class LignePanierSerializer(serializers.ModelSerializer):
     produit_stock = serializers.IntegerField(source='produit.quantite_stock', read_only=True)
 
     class Meta:
-        model = LignePanier
-        fields = [
-            'id', 'produit', 'produit_nom', 'produit_prix', 'produit_image',
-            'produit_stock', 'quantite', 'prix_unitaire', 'sous_total',
-        ]
-        read_only_fields = ['id', 'prix_unitaire', 'sous_total']
+     model = LignePanier
+     fields = [
+        'id', 'produit', 'produit_nom', 'produit_prix', 'produit_image',
+        'produit_stock', 'quantite', 'prix_unitaire', 'sous_total',
+     ]
+    read_only_fields = ['id', 'prix_unitaire', 'sous_total']
 
     def get_produit_image(self, obj):
-        request = self.context.get('request')
-        if obj.produit and obj.produit.image_principale:
-            return request.build_absolute_uri(obj.produit.image_principale.url) if request else obj.produit.image_principale.url
+        if obj.produit:
+            return get_media_url(obj.produit.image_principale)
         return None
 
 
@@ -438,9 +395,9 @@ class PanierSerializer(serializers.ModelSerializer):
     total_articles = serializers.SerializerMethodField()
 
     class Meta:
-        model = Panier
-        fields = ['id', 'client', 'lignes', 'total', 'total_articles', 'est_valide', 'date_creation']
-        read_only_fields = ['id', 'client', 'date_creation']
+     model = Panier
+     fields = ['id', 'client', 'lignes', 'total', 'total_articles', 'est_valide', 'date_creation']
+     read_only_fields = ['id', 'client', 'date_creation']
 
     def get_total(self, obj):
         return sum(ligne.sous_total for ligne in obj.lignes.all())
@@ -456,33 +413,29 @@ class LigneCommandeSerializer(serializers.ModelSerializer):
     produit_image = serializers.SerializerMethodField()
 
     class Meta:
-        model = LigneCommande
-        fields = ['id', 'produit', 'produit_nom', 'produit_prix', 'quantite', 'prix_unitaire', 'sous_total', 'produit_image']
-        read_only_fields = ['id', 'prix_unitaire', 'sous_total']
+     model = LigneCommande
+     fields = ['id', 'produit', 'produit_nom', 'produit_prix', 'quantite', 'prix_unitaire', 'sous_total', 'produit_image']
+     read_only_fields = ['id', 'prix_unitaire', 'sous_total']
 
     def get_produit_image(self, obj):
-        request = self.context.get('request')
-        if obj.produit and obj.produit.image_principale:
-            return request.build_absolute_uri(obj.produit.image_principale.url) if request else obj.produit.image_principale.url
+        if obj.produit:
+            return get_media_url(obj.produit.image_principale)
         return None
 
 
 class CommandeSerializer(PhoneValidationMixin, serializers.ModelSerializer):
-    """
-    ✅ SÉCURISÉ : ne renvoie PAS 'client_details' (évite la fuite sur route publique).
-    """
     lignes = LigneCommandeSerializer(many=True, read_only=True)
     client_name = serializers.CharField(source='client.full_name', read_only=True)
     total_formate = serializers.SerializerMethodField()
 
     class Meta:
-        model = Commande
-        fields = [
-            'id', 'client', 'client_name', 'date_commande', 'statut',
-            'total', 'total_formate', 'adresse_livraison', 'ville',
-            'code_postal', 'telephone', 'notes', 'lignes',
-        ]
-        read_only_fields = ['id', 'client', 'date_commande', 'total', 'statut']
+     model = Commande
+     fields = [
+        'id', 'client', 'client_name', 'date_commande', 'statut',
+        'total', 'total_formate', 'adresse_livraison', 'ville',
+        'code_postal', 'telephone', 'notes', 'lignes',
+     ]
+     read_only_fields = ['id', 'client', 'date_commande', 'total', 'statut']
 
     def get_total_formate(self, obj):
         return f"{int(obj.total)} CFA"
@@ -498,29 +451,26 @@ class CommandeSerializer(PhoneValidationMixin, serializers.ModelSerializer):
         return value
 
 
-# =============================================
-# ✅ RELOOKING & ATELIERS
-# =============================================
+    # =============================================
+    # ✅ RELOOKING & ATELIERS
+    # =============================================
 class RubriqueRelookingFemmeSerializer(serializers.ModelSerializer):
     prix_formate = serializers.ReadOnlyField()
     image_url = serializers.SerializerMethodField()
     note_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = RubriqueRelookingFemme
-        fields = [
-            'id', 'nom', 'categorie', 'description', 'description_detail',
-            'prix', 'prix_formate', 'duree', 'image_url',
-            'est_actif', 'ordre', 'note', 'note_formatee', 'nb_avis',
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'note', 'nb_avis', 'created_at', 'updated_at']
+     model = RubriqueRelookingFemme
+     fields = [
+        'id', 'nom', 'categorie', 'description', 'description_detail',
+        'prix', 'prix_formate', 'duree', 'image_url',
+        'est_actif', 'ordre', 'note', 'note_formatee', 'nb_avis',
+        'created_at', 'updated_at',
+     ]
+     read_only_fields = ['id', 'note', 'nb_avis', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image:
-            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-        return None
+        return get_media_url(obj.image)
 
     def get_note_formatee(self, obj):
         return f"{obj.note}/5"
@@ -528,49 +478,44 @@ class RubriqueRelookingFemmeSerializer(serializers.ModelSerializer):
 
 class RubriqueRelookingHommeSerializer(RubriqueRelookingFemmeSerializer):
     class Meta(RubriqueRelookingFemmeSerializer.Meta):
-        model = RubriqueRelookingHomme
+     model = RubriqueRelookingHomme
 
 
 class RubriqueAtelierSerializer(RubriqueRelookingFemmeSerializer):
     places_display = serializers.ReadOnlyField()
 
     class Meta(RubriqueRelookingFemmeSerializer.Meta):
-        model = RubriqueAtelier
-        fields = RubriqueRelookingFemmeSerializer.Meta.fields + [
-            'nb_personnes_min', 'nb_personnes_max', 'places_display'
-        ]
+     model = RubriqueAtelier
+     fields = RubriqueRelookingFemmeSerializer.Meta.fields + [
+         'nb_personnes_min', 'nb_personnes_max', 'places_display'
+     ]
 
 
-# =============================================
-# ✅ FORMATIONS EN LIGNE & INSCRIPTIONS
-# =============================================
+    # =============================================
+    # ✅ FORMATIONS EN LIGNE & INSCRIPTIONS
+    # =============================================
 class FormationEnLigneSerializer(serializers.ModelSerializer):
-    prix_formate    = serializers.ReadOnlyField()
-    est_live        = serializers.ReadOnlyField()
-    est_replay      = serializers.ReadOnlyField()
-    statut_display  = serializers.CharField(source='get_statut_display', read_only=True)
+    prix_formate = serializers.ReadOnlyField()
+    est_live = serializers.ReadOnlyField()
+    est_replay = serializers.ReadOnlyField()
+    statut_display = serializers.CharField(source='get_statut_display', read_only=True)
 
-    # Upload en écriture uniquement, optionnel
     image = serializers.ImageField(required=False, allow_null=True, write_only=True)
-    # URL absolue en lecture
     image_url = serializers.SerializerMethodField()
 
     class Meta:
-        model = FormationEnLigne
-        fields = [
+     model = FormationEnLigne
+     fields = [
         'id', 'titre', 'description', 'description_detail', 'prix',
         'prix_formate', 'duree', 'statut', 'statut_display',
         'date_live', 'image_url', 'image',
         'video_url', 'replay_url', 'est_actif', 'ordre',
         'est_live', 'est_replay', 'created_at', 'updated_at',
-    ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+     ]
+     read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image:
-            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-        return None
+        return get_media_url(obj.image)
 
 
 class CodeAccesFormationSerializer(serializers.ModelSerializer):
@@ -581,25 +526,20 @@ class CodeAccesFormationSerializer(serializers.ModelSerializer):
     statut_display = serializers.CharField(source='get_statut_display', read_only=True)
 
     class Meta:
-        model = CodeAccesFormation
-        fields = [
-            'id', 'formation', 'formation_titre', 'client', 'client_name',
-            'code', 'statut', 'statut_display', 'date_creation',
-            'date_utilisation', 'date_expiration', 'montant_paye',
-            'reference_paiement', 'est_valide', 'est_utilisable',
-        ]
-        read_only_fields = [
-            'id', 'code', 'date_creation', 'date_utilisation',
-            'est_valide', 'est_utilisable',
-        ]
+     model = CodeAccesFormation
+     fields = [
+        'id', 'formation', 'formation_titre', 'client', 'client_name',
+        'code', 'statut', 'statut_display', 'date_creation',
+        'date_utilisation', 'date_expiration', 'montant_paye',
+        'reference_paiement', 'est_valide', 'est_utilisable',
+     ]
+     read_only_fields = [
+        'id', 'code', 'date_creation', 'date_utilisation',
+        'est_valide', 'est_utilisable',
+     ]
 
 
-class InscriptionFormationSerializer(
-    NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer
-):
-    """
-    ✅ SÉCURISÉ : ne renvoie PAS 'client_details' (fuite sur route publique).
-    """
+class InscriptionFormationSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer):
     client_name = serializers.CharField(source='client.full_name', read_only=True)
     formation_titre = serializers.CharField(source='formation.titre', read_only=True)
     formation_details = FormationEnLigneSerializer(source='formation', read_only=True)
@@ -610,39 +550,36 @@ class InscriptionFormationSerializer(
     telephone = serializers.CharField(write_only=True, required=False)
 
     class Meta:
-        model = InscriptionFormation
-        fields = [
-            'id', 'formation', 'formation_titre', 'formation_details',
-            'client', 'client_name', 'code_acces', 'statut',
-            'date_inscription', 'montant', 'reference_paiement', 'notes',
-            'nom', 'prenom', 'email', 'telephone',
-        ]
-        read_only_fields = [
-            'id', 'client', 'code_acces', 'statut',
-            'date_inscription', 'montant', 'reference_paiement',
-        ]
+     model = InscriptionFormation
+     fields = [
+        'id', 'formation', 'formation_titre', 'formation_details',
+        'client', 'client_name', 'code_acces', 'statut',
+        'date_inscription', 'montant', 'reference_paiement', 'notes',
+        'nom', 'prenom', 'email', 'telephone',
+     ]
+     read_only_fields = [
+        'id', 'client', 'code_acces', 'statut',
+        'date_inscription', 'montant', 'reference_paiement',
+     ]
 
 
-# =============================================
-# ✅ PAIEMENTS
-# =============================================
+    # =============================================
+    # ✅ PAIEMENTS
+    # =============================================
 class MoyenPaiementSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
     type_display = serializers.CharField(source='get_type_display', read_only=True)
 
     class Meta:
-        model = MoyenPaiement
-        fields = [
-            'id', 'nom', 'type', 'type_display', 'logo_url',
-            'description', 'est_actif', 'ordre', 'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+     model = MoyenPaiement
+     fields = [
+        'id', 'nom', 'type', 'type_display', 'logo_url',
+        'description', 'est_actif', 'ordre', 'created_at', 'updated_at',
+     ]
+     read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_logo_url(self, obj):
-        request = self.context.get('request')
-        if obj.logo:
-            return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
-        return None
+        return get_media_url(obj.logo)
 
 
 class TransactionPaiementSerializer(serializers.ModelSerializer):
@@ -651,37 +588,37 @@ class TransactionPaiementSerializer(serializers.ModelSerializer):
     montant_formate = serializers.SerializerMethodField()
 
     class Meta:
-        model = TransactionPaiement
-        fields = [
-            'id', 'inscription', 'moyen_paiement', 'moyen_paiement_nom',
-            'montant', 'montant_formate', 'reference', 'statut',
-            'statut_display', 'numero_transaction', 'date_creation',
-            'date_validation', 'details',
-        ]
-        read_only_fields = [
-            'id', 'reference', 'statut', 'date_creation',
-            'date_validation', 'numero_transaction',
-        ]
+     model = TransactionPaiement
+     fields = [
+        'id', 'inscription', 'moyen_paiement', 'moyen_paiement_nom',
+        'montant', 'montant_formate', 'reference', 'statut',
+        'statut_display', 'numero_transaction', 'date_creation',
+        'date_validation', 'details',
+     ]
+     read_only_fields = [
+        'id', 'reference', 'statut', 'date_creation',
+        'date_validation', 'numero_transaction',
+     ]
 
     def get_montant_formate(self, obj):
         return f"{int(obj.montant)} CFA"
 
 
-# =============================================
-# ✅ PROMOTIONS & WISHLIST
-# =============================================
+    # =============================================
+    # ✅ PROMOTIONS & WISHLIST
+    # =============================================
 class PromotionSerializer(serializers.ModelSerializer):
     est_valide = serializers.ReadOnlyField()
     type_display = serializers.CharField(source='get_type_display', read_only=True)
 
     class Meta:
-        model = Promotion
-        fields = [
-            'id', 'code', 'type', 'type_display', 'valeur',
-            'description', 'date_debut', 'date_fin', 'utilisation_max',
-            'utilisation_actuelle', 'est_actif', 'est_valide',
-        ]
-        read_only_fields = ['id', 'utilisation_actuelle', 'est_valide']
+     model = Promotion
+     fields = [
+        'id', 'code', 'type', 'type_display', 'valeur',
+        'description', 'date_debut', 'date_fin', 'utilisation_max',
+        'utilisation_actuelle', 'est_actif', 'est_valide',
+     ]
+     read_only_fields = ['id', 'utilisation_actuelle', 'est_valide']
 
     def validate_code(self, value):
         if not value or len(value.strip()) < 3:
@@ -700,33 +637,30 @@ class WishlistSerializer(serializers.ModelSerializer):
     produit_data = ProduitSerializer(source='produit', read_only=True)
 
     class Meta:
-        model = Wishlist
-        fields = ['id', 'client', 'produit', 'produit_data', 'date_ajout']
-        read_only_fields = ['id', 'client', 'date_ajout']
+     model = Wishlist
+     fields = ['id', 'client', 'produit', 'produit_data', 'date_ajout']
+     read_only_fields = ['id', 'client', 'date_ajout']
 
 
-# =============================================
-# ✅ ACTUALITÉS, FAQ & DIVERS
-# =============================================
+    # =============================================
+    # ✅ ACTUALITÉS, FAQ & DIVERS
+    # =============================================
 class ActualiteSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = Actualite
-        fields = [
-            'id', 'titre', 'slug', 'contenu', 'extrait', 'image_url',
-            'auteur', 'categorie', 'tags', 'est_publie',
-            'date_publication', 'date_formatee', 'vues',
-            'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'slug', 'vues', 'created_at', 'updated_at']
+     model = Actualite
+     fields = [
+        'id', 'titre', 'slug', 'contenu', 'extrait', 'image_url',
+        'auteur', 'categorie', 'tags', 'est_publie',
+        'date_publication', 'date_formatee', 'vues',
+        'created_at', 'updated_at',
+     ]
+     read_only_fields = ['id', 'slug', 'vues', 'created_at', 'updated_at']
 
     def get_image_url(self, obj):
-        request = self.context.get('request')
-        if obj.image:
-            return request.build_absolute_uri(obj.image.url) if request else obj.image.url
-        return None
+        return get_media_url(obj.image)
 
     def get_date_formatee(self, obj):
         return obj.date_publication.strftime('%d %B %Y')
@@ -734,16 +668,16 @@ class ActualiteSerializer(serializers.ModelSerializer):
 
 class FAQSerializer(serializers.ModelSerializer):
     class Meta:
-        model = FAQ
-        fields = ['id', 'question', 'reponse', 'categorie', 'ordre', 'est_actif']
-        read_only_fields = ['id']
+     model = FAQ
+     fields = ['id', 'question', 'reponse', 'categorie', 'ordre', 'est_actif']
+     read_only_fields = ['id']
 
 
 class NewsletterSerializer(EmailValidationMixin, serializers.ModelSerializer):
     class Meta:
-        model = Newsletter
-        fields = ['id', 'email', 'date_abonnement', 'est_actif']
-        read_only_fields = ['id', 'date_abonnement']
+     model = Newsletter
+     fields = ['id', 'email', 'date_abonnement', 'est_actif']
+     read_only_fields = ['id', 'date_abonnement']
 
     def validate_email(self, value):
         value = super().validate_email(value)
@@ -752,21 +686,21 @@ class NewsletterSerializer(EmailValidationMixin, serializers.ModelSerializer):
         return value
 
 
-# =============================================
-# ✅ CONTACT & NOTIFICATIONS
-# =============================================
+    # =============================================
+    # ✅ CONTACT & NOTIFICATIONS
+    # =============================================
 class ContactMessageSerializer(NameValidationMixin, PhoneValidationMixin, EmailValidationMixin, serializers.ModelSerializer):
     sujet_display = serializers.CharField(source='get_sujet_display', read_only=True)
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = ContactMessage
-        fields = [
-            'id', 'nom', 'prenom', 'email', 'telephone', 'sujet',
-            'sujet_display', 'message', 'date_creation', 'date_formatee',
-            'est_lu', 'reponse', 'date_reponse',
-        ]
-        read_only_fields = ['id', 'date_creation', 'est_lu', 'reponse', 'date_reponse']
+     model = ContactMessage
+     fields = [
+        'id', 'nom', 'prenom', 'email', 'telephone', 'sujet',
+        'sujet_display', 'message', 'date_creation', 'date_formatee',
+        'est_lu', 'reponse', 'date_reponse',
+     ]
+     read_only_fields = ['id', 'date_creation', 'est_lu', 'reponse', 'date_reponse']
 
     def get_date_formatee(self, obj):
         return obj.date_creation.strftime('%d/%m/%Y à %H:%M')
@@ -777,55 +711,41 @@ class NotificationSerializer(serializers.ModelSerializer):
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-        model = Notification
-        fields = [
-            'id', 'client', 'type', 'type_display', 'titre', 'message',
-            'lien', 'est_lu', 'date_creation', 'date_formatee',
-        ]
-        read_only_fields = ['id', 'client', 'date_creation']
+     model = Notification
+     fields = [
+        'id', 'client', 'type', 'type_display', 'titre', 'message',
+        'lien', 'est_lu', 'date_creation', 'date_formatee',
+     ]
+     read_only_fields = ['id', 'client', 'date_creation']
 
     def get_date_formatee(self, obj):
         return obj.date_creation.strftime('%d/%m/%Y à %H:%M')
 
-# =============================================
-# ✅ ADMIN & CONFIGURATION
-# =============================================
+
+    # =============================================
+    # ✅ ADMIN & CONFIGURATION
+    # =============================================
 class AdminLogSerializer(serializers.ModelSerializer):
-    admin_username = serializers.CharField(
-        source="admin.username",
-        read_only=True,
-    )
-
-    action_display = serializers.CharField(
-        source="get_action_display",
-        read_only=True,
-    )
-
+    admin_username = serializers.CharField(source="admin.username", read_only=True)
+    action_display = serializers.CharField(source="get_action_display", read_only=True)
     date_formatee = serializers.SerializerMethodField()
 
     class Meta:
-      model = AdminLog
-      fields = [
-        "id",
-        "admin",
-        "admin_username",
-        "action",
-        "action_display",
-        "model_name",
-        "object_id",
-        "details",
-        "ip_address",
-        "created_at",
-        "date_formatee",
-    ]
-
-      read_only_fields = fields
+       model = AdminLog
+       fields = [
+        "id", "admin", "admin_username", "action", "action_display",
+        "model_name", "object_id", "details", "ip_address",
+        "created_at", "date_formatee",
+       ]
+    # ✅ Correction ici : on liste les champs explicitement
+       read_only_fields = [
+        "id", "admin", "admin_username", "action", "action_display",
+        "model_name", "object_id", "details", "ip_address",
+        "created_at", "date_formatee",
+      ]
 
     def get_date_formatee(self, obj):
-        return obj.created_at.strftime(
-            "%d/%m/%Y à %H:%M"
-        )
-
+        return obj.created_at.strftime("%d/%m/%Y à %H:%M")
 
 
 class SiteSettingsSerializer(serializers.ModelSerializer):
@@ -833,31 +753,25 @@ class SiteSettingsSerializer(serializers.ModelSerializer):
     favicon_url = serializers.SerializerMethodField()
 
     class Meta:
-        model = SiteSettings
-        fields = [
-            'id', 'site_name', 'site_description', 'logo_url', 'favicon_url',
-            'contact_email', 'contact_phone', 'contact_address',
-            'facebook_url', 'instagram_url', 'linkedin_url', 'twitter_url',
-            'maintenance_mode', 'created_at', 'updated_at',
-        ]
-        read_only_fields = ['id', 'created_at', 'updated_at']
+     model = SiteSettings
+     fields = [
+        'id', 'site_name', 'site_description', 'logo_url', 'favicon_url',
+        'contact_email', 'contact_phone', 'contact_address',
+        'facebook_url', 'instagram_url', 'linkedin_url', 'twitter_url',
+        'maintenance_mode', 'created_at', 'updated_at',
+     ]
+     read_only_fields = ['id', 'created_at', 'updated_at']
 
     def get_logo_url(self, obj):
-        request = self.context.get('request')
-        if obj.logo:
-            return request.build_absolute_uri(obj.logo.url) if request else obj.logo.url
-        return None
+        return get_media_url(obj.logo)
 
     def get_favicon_url(self, obj):
-        request = self.context.get('request')
-        if obj.favicon:
-            return request.build_absolute_uri(obj.favicon.url) if request else obj.favicon.url
-        return None
+        return get_media_url(obj.favicon)
 
 
-# =============================================
-# ✅ INSCRIPTION RELOOKING
-# =============================================
+    # =============================================
+    # ✅ INSCRIPTION RELOOKING
+    # =============================================
 class InscriptionRelookingSerializer(
     NameValidationMixin,
     PhoneValidationMixin,
@@ -865,6 +779,6 @@ class InscriptionRelookingSerializer(
     serializers.ModelSerializer
 ):
     class Meta:
-        model = InscriptionRelooking
-        fields = '__all__'
-        read_only_fields = ['id']
+     model = InscriptionRelooking
+     fields = '__all__'
+     read_only_fields = ['id']

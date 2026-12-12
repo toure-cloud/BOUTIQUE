@@ -42,6 +42,7 @@ import {
 import { produitService } from '../services/produitService';
 import { panierService } from '../services/panierService';
 import heroImage from '../assets/images/tibetia.jpeg';
+import { getMediaUrl } from "../utils/media";
 
 // ═══════════════════════════════════════════
 // 🎨 DESIGN TOKENS — PREMIUM
@@ -118,7 +119,7 @@ const DetailsProduits = () => {
     try {
       const data = await produitService.getProduitById(id);
       setProduit(data);
-      setSelectedImage(data?.image_url || data?.image_principale || heroImage);
+      setSelectedImage(getMediaUrl(data?.image_url || data?.image_principale || heroImage));
       setQuantite(1);
     } catch (err) {
       console.error(err);

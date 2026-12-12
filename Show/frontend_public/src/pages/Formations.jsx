@@ -38,6 +38,7 @@ import { formationService } from '../services/formationService';
 // ✅ Suppression de getMediaUrl car on utilise désormais l'URL absolue du backend
 import heroImage from '../assets/images/tibetia.jpeg';
 
+
 const Formations = () => {
   const [formations, setFormations] = useState([]);
   const [loading, setLoading] = useState(true);

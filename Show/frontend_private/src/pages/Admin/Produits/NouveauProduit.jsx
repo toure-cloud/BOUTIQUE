@@ -56,7 +56,6 @@ const fieldSx = {
   },
 };
 
-/* ── Sidebar (identique ProduitsList) ── */
 const Sidebar = ({ open, navigate, location, user, onLogout }) => {
   const isActive = (item) =>
     item.exact ? location.pathname === item.path || location.pathname === "/admin/"
@@ -162,7 +161,6 @@ const Sidebar = ({ open, navigate, location, user, onLogout }) => {
   );
 };
 
-/* ── TopBar ── */
 const TopBar = ({ open, onToggle, currentTime, title, subtitle }) => (
   <Box sx={{
     height:72, display:"flex", alignItems:"center", justifyContent:"space-between",
@@ -200,7 +198,6 @@ const TopBar = ({ open, onToggle, currentTime, title, subtitle }) => (
   </Box>
 );
 
-/* ── Section header ── */
 const SectionHeader = ({ number, title, subtitle }) => (
   <Box sx={{ display:"flex", alignItems:"center", gap:1.5, mb:2, mt:0.5 }}>
     <Box sx={{ width:28, height:28, borderRadius:1.5, bgcolor: alpha(C.violet, 0.12), color: C.violet,
@@ -215,9 +212,6 @@ const SectionHeader = ({ number, title, subtitle }) => (
   </Box>
 );
 
-/* ═══════════════════════════════════════════════════════════════
-   MAIN
-═══════════════════════════════════════════════════════════════ */
 const NouveauProduit = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -411,7 +405,6 @@ const NouveauProduit = () => {
 
         <Box sx={{ flex:1, px:{ xs:2, sm:3, md:4 }, py:{ xs:2.5, md:3.5 }, maxWidth:1280, width:"100%", mx:"auto" }}>
 
-          {/* Hero */}
           <Box sx={{ mb:3, p:{ xs:2.5, md:3 }, borderRadius:3.5,
             background:`linear-gradient(135deg, ${C.indigo} 0%, ${C.violet} 100%)`,
             color:"#fff", position:"relative", overflow:"hidden",
@@ -443,7 +436,6 @@ const NouveauProduit = () => {
           <form onSubmit={handleSubmit}>
             <Grid container spacing={3}>
 
-              {/* FORMULAIRE PRINCIPAL */}
               <Grid item xs={12} lg={8}>
                 <Paper elevation={0} sx={{ p:{ xs:2.5, md:3.5 }, borderRadius:3.5, border:`1px solid ${C.border}`, boxShadow: C.shadow, animation:`${fadeSlideUp} 0.4s ease 0.08s both` }}>
                   {error?.general && (
@@ -452,7 +444,6 @@ const NouveauProduit = () => {
                     </Alert>
                   )}
 
-                  {/* SECTION 1 — Identité */}
                   <SectionHeader number={1} title="Identité du produit" subtitle="Nom, description et catégorie" />
                   <Grid container spacing={2.5} sx={{ mb:3.5 }}>
                     <Grid item xs={12}>
@@ -480,7 +471,6 @@ const NouveauProduit = () => {
 
                   <Divider sx={{ my:3 }} />
 
-                  {/* SECTION 2 — Prix & stock */}
                   <SectionHeader number={2} title="Prix & stock" subtitle="Tarification et disponibilité" />
                   <Grid container spacing={2.5} sx={{ mb:3.5 }}>
                     <Grid item xs={12} sm={6}>
@@ -513,7 +503,6 @@ const NouveauProduit = () => {
 
                   <Divider sx={{ my:3 }} />
 
-                  {/* SECTION 3 — Images */}
                   <SectionHeader number={3} title="Images" subtitle="Image principale et galerie (max 4)" />
                   <Grid container spacing={2.5}>
                     <Grid item xs={12} md={6}>
@@ -593,7 +582,6 @@ const NouveauProduit = () => {
                 </Paper>
               </Grid>
 
-              {/* APERÇU STICKY */}
               <Grid item xs={12} lg={4}>
                 <Box sx={{ position:{ lg:"sticky" }, top:{ lg:96 }, animation:`${fadeSlideUp} 0.4s ease 0.16s both` }}>
                   <Paper elevation={0} sx={{ borderRadius:3.5, border:`1px solid ${C.border}`, overflow:"hidden", boxShadow: C.shadow, mb:2 }}>

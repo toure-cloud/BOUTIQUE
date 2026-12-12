@@ -53,6 +53,7 @@ import PaiementCarte from "../components/PaiementCarte";
 import heroImage from "../assets/images/tibetia.jpeg";
 import madameTImage from "../assets/images/tibetia.jpeg";
 
+
 // ─────────────────────────────────────────────────────────────
 const T = {
   bg: "#F8F7F4",

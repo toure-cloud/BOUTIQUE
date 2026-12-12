@@ -464,6 +464,23 @@ export const adminService = {
     );
   },
 
+  // ✅ ALIAS pour la compatibilité avec InscriptionsFormations.jsx
+  deleteInscription: async (id) => {
+    const inscriptionId = validateId(
+      id,
+      "Identifiant inscription formation"
+    );
+
+    return withLogging(
+      "Erreur lors de la suppression de l'inscription",
+      api
+        .delete(
+          `/admin/inscriptions-formation/${inscriptionId}/`
+        )
+        .then((response) => response.data)
+    );
+  },
+
   validerPaiementInscription: async (id) => {
     const inscriptionId = validateId(
       id,

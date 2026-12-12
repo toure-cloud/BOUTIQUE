@@ -1,4 +1,3 @@
-// frontend_public/src/pages/Boutique.jsx
 import React, { useState, useMemo, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -38,6 +37,7 @@ import {
 import { produitService } from '../services/produitService';
 import { panierService } from '../services/panierService';
 import heroImage from '../assets/images/tibetia.jpeg';
+import { getMediaUrl } from "../utils/media";
 
 // ─────────────────────────────────────────────────────────────
 // PALETTE PREMIUM
@@ -207,7 +207,7 @@ const Boutique = () => {
   const renderProductCard = (produit, index) => {
     if (!produit) return null;
 
-    const imageUrl = produit.image_url || produit.image_principale || heroImage;
+    const imageUrl = getMediaUrl(produit.image_url || produit.image_principale || heroImage);
     const isFav = favorites.includes(produit.id);
     const isRupture = Number(produit.quantite_stock) <= 0;
     const isLowStock = !isRupture && Number(produit.quantite_stock) < 5;

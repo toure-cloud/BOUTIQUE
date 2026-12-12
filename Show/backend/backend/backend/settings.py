@@ -98,7 +98,12 @@ DEBUG = env_bool("DJANGO_DEBUG", False)
 
 ALLOWED_HOSTS = env_list(
     "DJANGO_ALLOWED_HOSTS",
-    "localhost,127.0.0.1,[::1]" if DEBUG else "",
+    (
+        "localhost,127.0.0.1,[::1],"
+        "3q1jxg38-3000.uks1.devtunnels.ms,"
+        "3q1jxg38-5174.uks1.devtunnels.ms,"
+        ".devtunnels.ms"  # ← accepte tous les sous-domaines DevTunnels
+    ) if DEBUG else "",
 )
 
 if not ALLOWED_HOSTS:
@@ -260,21 +265,43 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # 11. CORS ET CSRF
 # =============================================================================
 
+# =============================================================================
+# 11. CORS ET CSRF
+# =============================================================================
+
 LOCAL_FRONTEND_ORIGINS = (
     "http://localhost:3000,"
+    "http://127.0.0.1:3000,"
     "http://localhost:5173,"
-    "http://localhost:5174"
+    "http://127.0.0.1:5173,"
+    "http://localhost:5174,"
+    "http://127.0.0.1:5174"
+)
+
+# URLs publiques exposées par DevTunnels (Codespaces).
+# ⚠️ Ces URLs changent à chaque redémarrage du Codespace.
+DEVTUNNEL_ORIGINS = (
+    "https://3q1jxg38-3000.uks1.devtunnels.ms,"
+    "https://3q1jxg38-5174.uks1.devtunnels.ms"
 )
 
 CORS_ALLOW_ALL_ORIGINS = False
 
 CORS_ALLOWED_ORIGINS = env_list(
     "DJANGO_CORS_ALLOWED_ORIGINS",
-    LOCAL_FRONTEND_ORIGINS if DEBUG else "",
+    (LOCAL_FRONTEND_ORIGINS + "," + DEVTUNNEL_ORIGINS) if DEBUG else "",
 )
 
-# False convient à une API utilisant uniquement Authorization: Bearer ...
-# Mettre True uniquement si des requêtes cross-origin utilisent des cookies.
+# Alternative robuste : regex pour accepter tous les tunnels du Codespace.
+# À utiliser si vos URLs DevTunnels changent souvent.
+CORS_ALLOWED_ORIGIN_REGEXES = env_list(
+    "DJANGO_CORS_ALLOWED_ORIGIN_REGEXES",
+    (
+        r"^https://3q1jxg38-\d+\.uks1\.devtunnels\.ms$"
+        if DEBUG else ""
+    ),
+)
+
 CORS_ALLOW_CREDENTIALS = env_bool(
     "DJANGO_CORS_ALLOW_CREDENTIALS",
     False,
@@ -295,16 +322,25 @@ CORS_ALLOW_HEADERS = [
 
 CSRF_TRUSTED_ORIGINS = env_list(
     "DJANGO_CSRF_TRUSTED_ORIGINS",
-    LOCAL_FRONTEND_ORIGINS if DEBUG else "",
+    (LOCAL_FRONTEND_ORIGINS + "," + DEVTUNNEL_ORIGINS) if DEBUG else "",
 )
 
 CSRF_COOKIE_SAMESITE = "Lax"
-
-# Permet à Vue de lire le cookie CSRF et d'envoyer X-CSRFToken
-# lorsque le frontend et l'API partagent le même hôte.
-# Pour des hôtes différents, prévoir un endpoint de récupération du jeton.
 CSRF_COOKIE_HTTPONLY = False
 
+CORS_ALLOW_ALL_ORIGINS = False
+
+CORS_ALLOWED_ORIGINS = env_list(
+    "DJANGO_CORS_ALLOWED_ORIGINS",
+    LOCAL_FRONTEND_ORIGINS if DEBUG else "",
+)
+
+# False convient à une API utilisant uniquement Authorization: Bearer ...
+# Mettre True uniquement si des requêtes cross-origin utilisent des cookies.
+CORS_ALLOW_CREDENTIALS = env_bool(
+    "DJANGO_CORS_ALLOW_CREDENTIALS",
+    False,
+)
 
 # =============================================================================
 # 12. DJANGO REST FRAMEWORK

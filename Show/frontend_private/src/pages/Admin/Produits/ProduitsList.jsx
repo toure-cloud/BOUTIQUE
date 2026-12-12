@@ -17,6 +17,8 @@ import {
   ErrorOutlined, Inventory, Close
 } from "@mui/icons-material";
 import { adminService } from "../../../services/adminService";
+// ✅ IMPORT AJOUTÉ
+import { getMediaUrl } from "../../../lib/media";
 
 /* ═══════════════════════════════════════════════════════════════
    DESIGN TOKENS
@@ -201,7 +203,8 @@ const TopBar = ({ open, onToggle, currentTime, onRefresh, title }) => (
 const ProduitDetailsDialog = ({ open, produit, onClose }) => {
   if (!produit) return null;
   const formatPrice = (p) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "XOF", minimumFractionDigits: 0 }).format(p || 0);
-  const imageUrl = produit.image_url || (produit.image_principale ? `${import.meta.env.VITE_MEDIA_URL}${produit.image_principale}` : null);
+  // ✅ UTILISATION DE getMediaUrl ICI
+  const imageUrl = getMediaUrl(produit.image_url || produit.image_principale);
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth PaperProps={{ sx: { borderRadius: 4, overflow: "hidden" } }}>
@@ -251,7 +254,6 @@ const ProduitsList = () => {
   const [page, setPage] = useState(1);
   const [rowsPerPage] = useState(10);
 
-  // Modal States
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [productToDelete, setProductToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -259,7 +261,6 @@ const ProduitsList = () => {
   const [detailDialogOpen, setDetailDialogOpen] = useState(false);
   const [productToView, setProductToView] = useState(null);
 
-  // ÉTATS POUR LE MODAL D'ÉDITION
   const [editDialogOpen, setEditDialogOpen] = useState(false);
   const [productToEdit, setProductToEdit] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -354,7 +355,6 @@ const ProduitsList = () => {
 
   const handleViewClick = (produit) => { setProductToView(produit); setDetailDialogOpen(true); };
 
-  // --- LOGIQUE D'ÉDITION ---
   const handleEditClick = (produit) => {
     setProductToEdit(produit);
     setEditFormData({
@@ -485,7 +485,8 @@ const ProduitsList = () => {
                     ) : (
                       paginated.map((produit) => {
                         const stockStatus = getStockStatus(produit.quantite_stock, produit.est_disponible);
-                        const imageUrl = produit.image_url || (produit.image_principale ? `${import.meta.env.VITE_MEDIA_URL}${produit.image_principale}` : null);
+                        // ✅ UTILISATION DE getMediaUrl ICI
+                        const imageUrl = getMediaUrl(produit.image_url || produit.image_principale);
                         return (
                           <TableRow key={produit.id} sx={{ "&:hover": { bgcolor: alpha(C.violet, 0.03) } }}>
                             <TableCell>
@@ -526,10 +527,8 @@ const ProduitsList = () => {
         </Box>
       </Box>
 
-      {/* MODAL VOIR */}
       <ProduitDetailsDialog open={detailDialogOpen} produit={productToView} onClose={() => setDetailDialogOpen(false)} />
 
-      {/* MODAL MODIFIER */}
       <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3.5, p: 1 } }}>
         <DialogTitle sx={{ fontWeight: 700, color: C.text }}>Modifier le produit</DialogTitle>
         <DialogContent>
@@ -557,7 +556,6 @@ const ProduitsList = () => {
         </DialogActions>
       </Dialog>
 
-      {/* MODAL SUPPRIMER */}
       <Dialog open={deleteDialogOpen} onClose={() => setDeleteDialogOpen(false)} PaperProps={{ sx: { borderRadius: 3.5, p: 0.5 } }}>
         <DialogTitle sx={{ fontWeight: 700 }}>Confirmer la suppression</DialogTitle>
         <DialogContent>
@@ -571,7 +569,6 @@ const ProduitsList = () => {
         </DialogActions>
       </Dialog>
 
-      {/* SNACKBAR */}
       <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={() => setSnackbar({ ...snackbar, open: false })} anchorOrigin={{ vertical: "bottom", horizontal: "center" }}>
         <Alert severity={snackbar.severity} sx={{ borderRadius: 2.5 }} onClose={() => setSnackbar({ ...snackbar, open: false })}>{snackbar.message}</Alert>
       </Snackbar>

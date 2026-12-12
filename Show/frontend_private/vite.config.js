@@ -1,22 +1,17 @@
-import { defineConfig } from 'vite'
-import react from '@vitejs/plugin-react'
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   plugins: [react()],
-  css: {
-    postcss: './postcss.config.js',
-  },
   server: {
-    host: '0.0.0.0',
-    port: 5174,
-    strictPort: true,
-    allowedHosts: ['localhost', '127.0.0.1'],
-    // ⬅️ PAS de bloc hmr : Vite utilisera ws://localhost:5174 par défaut
+    host: true, // écoute sur toutes les interfaces (0.0.0.0) pour accepter le tunnel
+    port: 3000,
+    strictPort: true, // évite qu'un autre port soit choisi silencieusement
+    allowedHosts: ['.devtunnels.ms'], // autorise l'en-tête Host du domaine Dev Tunnels
+    hmr: {
+      protocol: 'wss',
+      host: '3q1jxg38-5174.uks1.devtunnels.ms',
+      clientPort: 443, // le navigateur se connecte au tunnel en HTTPS/WSS (port 443)
+    },
   },
-  preview: {
-    host: '0.0.0.0',
-    port: 5174,
-    strictPort: true,
-    allowedHosts: ['localhost', '127.0.0.1'],
-  },
-})
+});
