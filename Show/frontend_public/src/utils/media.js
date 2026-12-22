@@ -1,4 +1,3 @@
-
 export const getMediaUrl = (path) => {
   if (!path) return '';
 

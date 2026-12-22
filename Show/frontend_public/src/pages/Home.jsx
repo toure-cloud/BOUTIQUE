@@ -17,9 +17,6 @@ import {
   ListItemText,
   IconButton,
   alpha,
-  Fade,
-  Grow,
-  keyframes,
 } from '@mui/material';
 import {
   ArrowForward,
@@ -31,18 +28,18 @@ import {
   Check,
   Star,
   AutoAwesome,
-  LocalOffer,
 } from '@mui/icons-material';
 import { forfaitService } from '../services/forfaitService';
 import { evenementService } from '../services/evenementService';
 import { formationService } from '../services/formationService';
-import { produitService } from '../services/produitService';
+import { produitService } from '../services/produitService'; // ✅ service boutique
 import { getMediaUrl } from '../utils/media';
+import Seo from '../components/Seo';
 import heroImage from '../assets/images/tibetia.jpeg?url';
 
-// ═══════════════════════════════════════════════════════════
-// 🎨 DESIGN TOKENS — PREMIUM LUXURY (alignés produit)
-// ═══════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════
+// 🎨 DESIGN TOKENS — PREMIUM
+// ═══════════════════════════════════════════
 const T = {
   ivory: '#FBF9F6',
   ivoryDeep: '#F5F1EA',
@@ -57,33 +54,36 @@ const T = {
   gold: '#B8935A',
   goldSoft: 'rgba(184, 147, 90, 0.12)',
   goldDeep: '#8B6F3F',
-  goldGlow: 'rgba(184, 147, 90, 0.25)',
+  goldGlow: 'rgba(184, 147, 90, 0.22)',
   danger: '#B91C1C',
   success: '#166534',
   fontSerif: '"Playfair Display", Georgia, serif',
-  fontSans: '"Inter", -apple-system, BlinkMacSystemFont, sans-serif',
+  fontSans: '"Inter", -apple-system, sans-serif',
 };
 
-const float = keyframes`
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
-`;
+// ✅ Fallback image (locale)
+const FALLBACK_IMAGE = '/favicon.svg';
 
-const pulseSoft = keyframes`
-  0%, 100% { box-shadow: 0 0 0 0 rgba(185, 28, 28, 0.4); }
-  50% { box-shadow: 0 0 0 10px rgba(185, 28, 28, 0); }
-`;
+// ✅ Gestion d'erreur sans boucle infinie
+const handleImageError = (fallback = FALLBACK_IMAGE) => (e) => {
+  if (e.currentTarget.dataset.fallbackApplied) return;
+  e.currentTarget.dataset.fallbackApplied = '1';
+  e.currentTarget.src = fallback;
+};
 
-const shimmer = keyframes`
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-`;
+// ✅ Formatter un prix numérique en "XX XXX CFA"
+const formatPrice = (prix) => {
+  if (prix == null) return '';
+  const n = Number(prix);
+  if (Number.isNaN(n)) return String(prix);
+  return `${n.toLocaleString('fr-FR')} CFA`;
+};
 
 const Home = () => {
   const [forfaits, setForfaits] = useState([]);
   const [evenements, setEvenements] = useState([]);
   const [formations, setFormations] = useState([]);
-  const [produits, setProduits] = useState([]);
+  const [produits, setProduits] = useState([]); // ✅ produits depuis la BDD
   const [loading, setLoading] = useState(true);
   const [selfStudyTab, setSelfStudyTab] = useState('elegance');
   const [cookieAccepted, setCookieAccepted] = useState(false);
@@ -102,17 +102,28 @@ const Home = () => {
             forfaitService.getForfaits(),
             evenementService.getEvenements({ statut: 'A_VENIR' }),
             formationService.getFormations(),
-            produitService.getProduits(),
+            produitService.getProduits(), // ✅ appel BDD
           ]);
 
-        const toList = (d) => (Array.isArray(d) ? d : d?.results || []);
+        const forfaitsList = Array.isArray(forfaitsData)
+          ? forfaitsData
+          : forfaitsData.results || [];
+        const evenementsList = Array.isArray(evenementsData)
+          ? evenementsData
+          : evenementsData.results || [];
+        const formationsList = Array.isArray(formationsData)
+          ? formationsData
+          : formationsData.results || [];
+        const produitsList = Array.isArray(produitsData)
+          ? produitsData
+          : produitsData.results || [];
 
-        setForfaits(toList(forfaitsData).slice(0, 4));
-        setEvenements(toList(evenementsData).slice(0, 3));
-        setFormations(toList(formationsData));
-        setProduits(toList(produitsData).slice(0, 5));
+        setForfaits(forfaitsList.slice(0, 4));
+        setEvenements(evenementsList.slice(0, 3));
+        setFormations(formationsList);
+        setProduits(produitsList.slice(0, 8)); // ✅ 8 premiers produits pour le carrousel
       } catch (error) {
-        console.error('Erreur chargement Home:', error);
+        console.error('Erreur:', error);
       } finally {
         setLoading(false);
       }
@@ -130,7 +141,7 @@ const Home = () => {
       id: 1,
       title: 'Relooking Homme',
       description: 'Révélez votre style avec élégance et confiance',
-      icon: <Person sx={{ fontSize: 44, color: T.gold }} />,
+      icon: <Person sx={{ fontSize: 42, color: T.gold }} />,
       path: '/relooking/homme',
       items: [
         'Coaching relooking personnalisé',
@@ -144,7 +155,7 @@ const Home = () => {
       id: 2,
       title: 'Relooking Femme',
       description: 'Révélez votre élégance et votre beauté naturelle',
-      icon: <People sx={{ fontSize: 44, color: T.gold }} />,
+      icon: <People sx={{ fontSize: 42, color: T.gold }} />,
       path: '/relooking/femme',
       items: [
         'Relooking complet',
@@ -160,7 +171,7 @@ const Home = () => {
       id: 3,
       title: 'Relooking Atelier',
       description: 'Apprenez et transformez-vous en groupe (2 à 6 personnes)',
-      icon: <Group sx={{ fontSize: 44, color: T.gold }} />,
+      icon: <Group sx={{ fontSize: 42, color: T.gold }} />,
       path: '/relooking/atelier',
       items: [
         'Atelier Style et Élégance',
@@ -194,7 +205,7 @@ const Home = () => {
         prix: formation.prix_formate || `${formation.prix} CFA`,
         duree: formation.duree,
         date_live: formation.date_live,
-        image: formation.image,
+        image: formation.image_url,
         isFormation: true,
       }));
     }
@@ -252,11 +263,11 @@ const Home = () => {
   };
 
   const scrollLeft = (ref) => {
-    if (ref.current) ref.current.scrollBy({ left: -360, behavior: 'smooth' });
+    if (ref.current) ref.current.scrollBy({ left: -340, behavior: 'smooth' });
   };
 
   const scrollRight = (ref) => {
-    if (ref.current) ref.current.scrollBy({ left: 360, behavior: 'smooth' });
+    if (ref.current) ref.current.scrollBy({ left: 340, behavior: 'smooth' });
   };
 
   // ─── CARTE SELF-STUDY ───────────────────────────────────────
@@ -265,9 +276,9 @@ const Home = () => {
       key={item.id}
       elevation={0}
       sx={{
-        minWidth: { xs: 270, sm: 290, md: 310 },
-        maxWidth: { xs: 270, sm: 290, md: 310 },
-        borderRadius: 2.5,
+        minWidth: { xs: 260, sm: 280, md: 300 },
+        maxWidth: { xs: 260, sm: 280, md: 300 },
+        borderRadius: 0,
         border: `1px solid ${T.border}`,
         overflow: 'hidden',
         bgcolor: T.surface,
@@ -275,18 +286,12 @@ const Home = () => {
         flexDirection: 'column',
         flexShrink: 0,
         position: 'relative',
-        transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
+        transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
         '&:hover': {
-          transform: 'translateY(-10px)',
-          boxShadow: `0 32px 64px -16px ${alpha(T.ink, 0.14)}`,
-          borderColor: alpha(T.gold, 0.45),
-          '& .card-img': { transform: 'scale(1.07)' },
-          '& .card-cta': {
-            bgcolor: item.est_live ? '#991B1B' : T.gold,
-            boxShadow: item.est_live
-              ? '0 10px 28px rgba(185,28,28,0.3)'
-              : `0 10px 28px ${T.goldGlow}`,
-          },
+          transform: 'translateY(-8px)',
+          boxShadow: `0 24px 48px rgba(14,14,14,0.08)`,
+          borderColor: T.borderStrong,
+          '& .card-img': { transform: 'scale(1.06)' },
         },
       }}
     >
@@ -296,30 +301,24 @@ const Home = () => {
           size="small"
           sx={{
             position: 'absolute',
-            top: 14,
-            right: 14,
+            top: 16,
+            right: 16,
             zIndex: 2,
             bgcolor: item.est_live ? T.danger : T.ink,
             color: '#fff',
-            fontWeight: 700,
+            fontWeight: 600,
             fontSize: '0.62rem',
-            letterSpacing: 1.4,
-            height: 26,
-            borderRadius: 1.5,
+            letterSpacing: 1.2,
+            height: 24,
+            borderRadius: 0,
             fontFamily: T.fontSans,
-            boxShadow: item.est_live
-              ? '0 4px 14px rgba(185,28,28,0.35)'
-              : '0 4px 12px rgba(0,0,0,0.15)',
-            ...(item.est_live && {
-              animation: `${pulseSoft} 2.2s ease-in-out infinite`,
-            }),
           }}
         />
       )}
 
       <Box
         sx={{
-          height: 180,
+          height: 160,
           bgcolor: T.ivoryDeep,
           display: 'flex',
           alignItems: 'center',
@@ -335,35 +334,20 @@ const Home = () => {
               className="card-img"
               image={getMediaUrl(item.image)}
               alt={item.title}
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
+              loading="lazy"
+              onError={handleImageError(FALLBACK_IMAGE)}
               sx={{
                 height: '100%',
                 width: '100%',
                 objectFit: 'cover',
-                transition: 'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)',
+                transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
           ) : (
-            <Typography sx={{ fontSize: '3rem', opacity: 0.12 }}>🎓</Typography>
+            <Typography sx={{ fontSize: '2.8rem', opacity: 0.15 }}>🎓</Typography>
           )
         ) : (
-          <Box
-            sx={{
-              width: 88,
-              height: 88,
-              borderRadius: '50%',
-              bgcolor: T.goldSoft,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transition: 'transform 0.4s ease',
-              '.MuiCard-root:hover &': { transform: 'scale(1.08)' },
-            }}
-          >
-            {item.icon}
-          </Box>
+          item.icon
         )}
 
         {selfStudyTab === 'elegance' && item.est_live && (
@@ -371,48 +355,40 @@ const Home = () => {
             sx={{
               position: 'absolute',
               inset: 0,
-              bgcolor: 'rgba(185,28,28,0.2)',
+              bgcolor: 'rgba(185,28,28,0.18)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
             }}
           >
             <Chip
-              icon={<PlayArrow sx={{ color: '#fff !important', fontSize: 17 }} />}
+              icon={<PlayArrow sx={{ color: '#fff !important', fontSize: 16 }} />}
               label="EN DIRECT"
               sx={{
                 bgcolor: T.danger,
                 color: '#fff',
-                fontWeight: 700,
-                fontSize: '0.7rem',
-                letterSpacing: 1.2,
-                height: 32,
-                borderRadius: 1.5,
+                fontWeight: 600,
+                fontSize: '0.68rem',
+                letterSpacing: 1,
+                height: 28,
+                borderRadius: 0,
                 fontFamily: T.fontSans,
-                boxShadow: '0 6px 20px rgba(185,28,28,0.4)',
               }}
             />
           </Box>
         )}
       </Box>
 
-      <CardContent
-        sx={{
-          flexGrow: 1,
-          p: 3.2,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
+      <CardContent sx={{ flexGrow: 1, p: 3, display: 'flex', flexDirection: 'column' }}>
         <Typography
           sx={{
             fontWeight: 500,
             color: T.textPrimary,
-            mb: 1.3,
-            fontSize: '1.2rem',
+            mb: 1.2,
+            fontSize: '1.15rem',
             fontFamily: T.fontSerif,
-            lineHeight: 1.28,
-            minHeight: 54,
+            lineHeight: 1.25,
+            minHeight: 52,
           }}
         >
           {item.title}
@@ -422,9 +398,9 @@ const Home = () => {
           <Typography
             sx={{
               color: T.textSecondary,
-              fontSize: '0.86rem',
-              mb: 2.2,
-              lineHeight: 1.6,
+              fontSize: '0.84rem',
+              mb: 2,
+              lineHeight: 1.55,
               fontFamily: T.fontSans,
             }}
           >
@@ -433,24 +409,15 @@ const Home = () => {
         )}
 
         {selfStudyTab === 'elegance' && item.isFormation && (
-          <Box
-            sx={{
-              mb: 2.4,
-              p: 1.8,
-              bgcolor: T.ivoryDeep,
-              borderRadius: 1.5,
-              border: `1px solid ${T.border}`,
-            }}
-          >
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.8 }}>
+          <Box sx={{ mb: 2.2 }}>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.6 }}>
               <Typography
                 sx={{
                   color: T.textMuted,
-                  fontSize: '0.68rem',
-                  letterSpacing: 1.2,
+                  fontSize: '0.7rem',
+                  letterSpacing: 1,
                   textTransform: 'uppercase',
                   fontFamily: T.fontSans,
-                  fontWeight: 600,
                 }}
               >
                 Prix
@@ -458,8 +425,8 @@ const Home = () => {
               <Typography
                 sx={{
                   color: T.textPrimary,
-                  fontWeight: 700,
-                  fontSize: '0.95rem',
+                  fontWeight: 600,
+                  fontSize: '0.9rem',
                   fontFamily: T.fontSans,
                 }}
               >
@@ -470,21 +437,16 @@ const Home = () => {
               <Typography
                 sx={{
                   color: T.textMuted,
-                  fontSize: '0.68rem',
-                  letterSpacing: 1.2,
+                  fontSize: '0.7rem',
+                  letterSpacing: 1,
                   textTransform: 'uppercase',
                   fontFamily: T.fontSans,
-                  fontWeight: 600,
                 }}
               >
                 Durée
               </Typography>
               <Typography
-                sx={{
-                  color: T.textSecondary,
-                  fontSize: '0.86rem',
-                  fontFamily: T.fontSans,
-                }}
+                sx={{ color: T.textSecondary, fontSize: '0.84rem', fontFamily: T.fontSans }}
               >
                 {item.duree}
               </Typography>
@@ -495,10 +457,10 @@ const Home = () => {
         <Typography
           sx={{
             color: T.gold,
-            fontWeight: 700,
+            fontWeight: 600,
             fontSize: '0.65rem',
-            letterSpacing: 2,
-            mb: 1.3,
+            letterSpacing: 1.8,
+            mb: 1.2,
             textTransform: 'uppercase',
             fontFamily: T.fontSans,
           }}
@@ -506,11 +468,11 @@ const Home = () => {
           {selfStudyTab === 'elegance' ? 'Vous apprendrez' : 'Prestations'}
         </Typography>
 
-        <List dense disablePadding sx={{ mb: 2.8, flexGrow: 1 }}>
+        <List dense disablePadding sx={{ mb: 2.5, flexGrow: 1 }}>
           {item.items.slice(0, 4).map((point, idx) => (
-            <ListItem key={idx} disablePadding sx={{ py: 0.35 }}>
-              <ListItemIcon sx={{ minWidth: 24 }}>
-                <Check sx={{ fontSize: 15, color: T.gold }} />
+            <ListItem key={idx} disablePadding sx={{ py: 0.3 }}>
+              <ListItemIcon sx={{ minWidth: 22 }}>
+                <Check sx={{ fontSize: 14, color: T.gold }} />
               </ListItemIcon>
               <ListItemText
                 primary={point}
@@ -518,8 +480,8 @@ const Home = () => {
                   primary: {
                     sx: {
                       color: T.textSecondary,
-                      fontSize: '0.82rem',
-                      lineHeight: 1.45,
+                      fontSize: '0.8rem',
+                      lineHeight: 1.4,
                       fontFamily: T.fontSans,
                     },
                   },
@@ -529,134 +491,129 @@ const Home = () => {
           ))}
         </List>
 
-        {(selfStudyTab === 'relooking' && item.path) ||
-        (selfStudyTab === 'elegance' && item.isFormation) ? (
+        {selfStudyTab === 'relooking' && item.path && (
           <Button
             component={Link}
             to={item.path}
             fullWidth
-            className="card-cta"
+            sx={{
+              mt: 'auto',
+              bgcolor: T.ink,
+              color: '#fff',
+              borderRadius: 0,
+              py: 1.3,
+              textTransform: 'uppercase',
+              fontSize: '0.72rem',
+              letterSpacing: 2,
+              fontWeight: 600,
+              fontFamily: T.fontSans,
+              transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+              '&:hover': {
+                bgcolor: T.gold,
+                boxShadow: `0 8px 24px ${T.goldGlow}`,
+              },
+            }}
+            endIcon={<ArrowForward sx={{ fontSize: 15 }} />}
+          >
+            Découvrir
+          </Button>
+        )}
+
+        {selfStudyTab === 'elegance' && item.isFormation && (
+          <Button
+            component={Link}
+            to={item.path}
+            fullWidth
             sx={{
               mt: 'auto',
               bgcolor: item.est_live ? T.danger : T.ink,
               color: '#fff',
-              borderRadius: 1.5,
-              py: 1.4,
+              borderRadius: 0,
+              py: 1.3,
               textTransform: 'uppercase',
               fontSize: '0.72rem',
-              letterSpacing: 2.2,
-              fontWeight: 700,
+              letterSpacing: 2,
+              fontWeight: 600,
               fontFamily: T.fontSans,
-              transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-              boxShadow: '0 6px 20px rgba(14,14,14,0.12)',
+              transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+              '&:hover': {
+                bgcolor: item.est_live ? '#991B1B' : T.gold,
+                boxShadow: item.est_live
+                  ? '0 8px 24px rgba(185,28,28,0.25)'
+                  : `0 8px 24px ${T.goldGlow}`,
+              },
             }}
             endIcon={
               item.est_live ? (
-                <PlayArrow sx={{ fontSize: 16 }} />
+                <PlayArrow sx={{ fontSize: 15 }} />
               ) : (
-                <ArrowForward sx={{ fontSize: 16 }} />
+                <ArrowForward sx={{ fontSize: 15 }} />
               )
             }
           >
-            {item.est_live
-              ? 'Rejoindre'
-              : selfStudyTab === 'relooking'
-              ? 'Découvrir'
-              : 'Détails'}
+            {item.est_live ? 'Rejoindre' : 'Détails'}
           </Button>
-        ) : null}
+        )}
       </CardContent>
     </Card>
   );
 
-  // ─── CARTE BOUTIQUE ─────────────────────────────────────────
+  // ─── CARTE BOUTIQUE (depuis la BDD) ─────────────────────────
   const renderBoutiqueCard = (product) => {
+    // ✅ Adapte selon les noms de champs de ton API (nom ou titre, image_url ou image)
+    const title = product.nom || product.titre || 'Produit';
+    const description = product.description || '';
+    const imageSrc = getMediaUrl(product.image_url || product.image);
     const prixAffiche =
       product.prix_formate ||
-      (product.prix_actuel != null
-        ? `${Number(product.prix_actuel).toLocaleString('fr-FR')} CFA`
-        : product.prix != null
-        ? `${Number(product.prix).toLocaleString('fr-FR')} CFA`
-        : '—');
-
-    const enPromo = Boolean(product.est_en_promotion && product.prix_promotion);
-    const enRupture = product.est_disponible === false || product.quantite_stock === 0;
-    const rating = product.note != null ? Number(product.note).toFixed(1) : null;
+      product.prix ||
+      product.prix_vente ||
+      '';
 
     return (
       <Card
         key={product.id}
         elevation={0}
         sx={{
-          minWidth: { xs: 250, sm: 270, md: 290 },
-          maxWidth: { xs: 250, sm: 270, md: 290 },
-          borderRadius: 2.5,
+          minWidth: { xs: 240, sm: 260, md: 280 },
+          maxWidth: { xs: 240, sm: 260, md: 280 },
+          borderRadius: 0,
           border: `1px solid ${T.border}`,
           overflow: 'hidden',
           bgcolor: T.surface,
           display: 'flex',
           flexDirection: 'column',
           flexShrink: 0,
-          position: 'relative',
-          transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
+          transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
           '&:hover': {
-            transform: 'translateY(-10px)',
-            boxShadow: `0 32px 64px -16px ${alpha(T.ink, 0.14)}`,
-            borderColor: alpha(T.gold, 0.45),
-            '& .product-img': { transform: 'scale(1.07)' },
-            '& .voir-btn': {
-              bgcolor: T.ink,
-              color: '#fff',
-              borderColor: T.ink,
-            },
+            transform: 'translateY(-8px)',
+            boxShadow: `0 24px 48px rgba(14,14,14,0.08)`,
+            borderColor: T.borderStrong,
+            '& .product-img': { transform: 'scale(1.06)' },
           },
         }}
       >
-        {enPromo && (
-          <Chip
-            icon={<LocalOffer sx={{ fontSize: 13, color: '#fff !important' }} />}
-            label="PROMO"
-            size="small"
-            sx={{
-              position: 'absolute',
-              top: 14,
-              left: 14,
-              zIndex: 2,
-              bgcolor: T.gold,
-              color: '#fff',
-              fontWeight: 700,
-              fontSize: '0.62rem',
-              letterSpacing: 1.3,
-              height: 26,
-              borderRadius: 1.5,
-              fontFamily: T.fontSans,
-              boxShadow: `0 4px 14px ${T.goldGlow}`,
-            }}
-          />
-        )}
-
         <Box
           sx={{
-            height: 220,
+            height: 210,
             overflow: 'hidden',
             position: 'relative',
             bgcolor: T.ivoryDeep,
           }}
         >
-          {product.image_url || product.image_principale ? (
+          {imageSrc ? (
             <Box
               component="img"
               className="product-img"
-              src={getMediaUrl(product.image_url || product.image_principale)}
-              alt={product.nom}
-              onError={(e) => {
-                e.target.style.display = 'none';
-              }}
+              src={imageSrc}
+              alt={title}
+              loading="lazy"
+              onError={handleImageError(FALLBACK_IMAGE)}
               sx={{
                 width: '100%',
                 height: '100%',
                 objectFit: 'cover',
-                transition: 'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)',
+                transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
               }}
             />
           ) : (
@@ -668,133 +625,106 @@ const Home = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 color: T.textMuted,
-                fontSize: '2.4rem',
-                opacity: 0.35,
+                fontSize: '2rem',
               }}
             >
               🛍️
             </Box>
           )}
 
-          {rating && (
+          {(product.rating || product.note) && (
             <Chip
-              icon={<Star sx={{ fontSize: 13, color: `${T.gold} !important` }} />}
-              label={rating}
+              icon={<Star sx={{ fontSize: 12, color: `${T.gold} !important` }} />}
+              label={product.rating ?? product.note}
               size="small"
               sx={{
                 position: 'absolute',
-                bottom: 14,
-                right: 14,
-                bgcolor: alpha('#fff', 0.96),
-                backdropFilter: 'blur(10px)',
-                fontWeight: 700,
-                fontSize: '0.72rem',
-                height: 28,
-                borderRadius: 1.5,
+                bottom: 12,
+                right: 12,
+                bgcolor: alpha('#fff', 0.95),
+                backdropFilter: 'blur(8px)',
+                fontWeight: 600,
+                fontSize: '0.7rem',
+                height: 26,
+                borderRadius: 0,
                 fontFamily: T.fontSans,
                 border: `1px solid ${T.border}`,
-                boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
               }}
             />
           )}
         </Box>
 
-        <CardContent
-          sx={{
-            flexGrow: 1,
-            p: 3.2,
-            display: 'flex',
-            flexDirection: 'column',
-          }}
-        >
+        <CardContent sx={{ flexGrow: 1, p: 3, display: 'flex', flexDirection: 'column' }}>
           <Typography
             sx={{
               fontWeight: 500,
               color: T.textPrimary,
-              mb: 0.9,
+              mb: 0.8,
               fontFamily: T.fontSerif,
-              fontSize: '1.15rem',
+              fontSize: '1.1rem',
               lineHeight: 1.3,
-              minHeight: 50,
-            }}
-          >
-            {product.nom}
-          </Typography>
-          <Typography
-            sx={{
-              color: T.textSecondary,
-              fontSize: '0.86rem',
-              mb: 2.6,
-              lineHeight: 1.55,
-              flexGrow: 1,
-              fontFamily: T.fontSans,
+              minHeight: 48,
               display: '-webkit-box',
               WebkitLineClamp: 2,
               WebkitBoxOrient: 'vertical',
               overflow: 'hidden',
             }}
           >
-            {product.description}
+            {title}
           </Typography>
-          <Box
+          <Typography
             sx={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              gap: 1.5,
+              color: T.textSecondary,
+              fontSize: '0.84rem',
+              mb: 2.5,
+              lineHeight: 1.5,
+              flexGrow: 1,
+              display: '-webkit-box',
+              WebkitLineClamp: 2,
+              WebkitBoxOrient: 'vertical',
+              overflow: 'hidden',
+              fontFamily: T.fontSans,
             }}
           >
-            <Box>
-              {enPromo && (
-                <Typography
-                  sx={{
-                    color: T.textMuted,
-                    fontSize: '0.76rem',
-                    textDecoration: 'line-through',
-                    fontFamily: T.fontSans,
-                  }}
-                >
-                  {Number(product.prix).toLocaleString('fr-FR')} CFA
-                </Typography>
-              )}
-              <Typography
-                sx={{
-                  fontWeight: 600,
-                  color: enPromo ? T.goldDeep : T.textPrimary,
-                  fontSize: '1.1rem',
-                  fontFamily: T.fontSerif,
-                  letterSpacing: -0.3,
-                }}
-              >
-                {prixAffiche}
-              </Typography>
-            </Box>
+            {description}
+          </Typography>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Typography
+              sx={{
+                fontWeight: 600,
+                color: T.textPrimary,
+                fontSize: '1.05rem',
+                fontFamily: T.fontSerif,
+              }}
+            >
+              {typeof prixAffiche === 'number'
+                ? formatPrice(prixAffiche)
+                : prixAffiche}
+            </Typography>
             <Button
               component={Link}
-              to={`/boutique/produit/${product.id}`}
+              to={`/produit/${product.id}`}
               size="small"
-              disabled={enRupture}
-              className="voir-btn"
               sx={{
                 color: T.textPrimary,
                 textTransform: 'uppercase',
-                fontWeight: 700,
+                fontWeight: 600,
                 fontSize: '0.68rem',
-                letterSpacing: 1.6,
-                borderRadius: 1.5,
-                px: 2.4,
-                py: 0.9,
-                border: `1.5px solid ${T.borderStrong}`,
+                letterSpacing: 1.5,
+                borderRadius: 0,
+                px: 2.2,
+                py: 0.8,
+                border: `1px solid ${T.borderStrong}`,
                 fontFamily: T.fontSans,
                 transition: 'all 0.3s ease',
-                flexShrink: 0,
-                '&.Mui-disabled': {
-                  opacity: 0.45,
-                  borderColor: T.border,
+                '&:hover': {
+                  bgcolor: T.ink,
+                  color: '#fff',
+                  borderColor: T.ink,
                 },
               }}
             >
-              {enRupture ? 'Épuisé' : 'Voir'}
+              Voir
             </Button>
           </Box>
         </CardContent>
@@ -803,433 +733,259 @@ const Home = () => {
   };
 
   return (
-    <Box sx={{ bgcolor: T.ivory }}>
-      {/* ─── HERO ─────────────────────────────────────────────── */}
-      <Box
-        sx={{
-          minHeight: { xs: '92vh', md: '100vh' },
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflow: 'hidden',
+    <>
+      <Seo
+        title="Accueil"
+        description="Madame Tibetia : formations en ligne, relooking, boutique élégante et magazine Elegance Times. Abidjan, Côte d'Ivoire."
+        path="/"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          name: 'Madame Tibetia',
+          url:
+            import.meta.env.VITE_SITE_URL ||
+            'https://www.madametibetia.com',
+          logo: `${
+            import.meta.env.VITE_SITE_URL ||
+            'https://www.madametibetia.com'
+          }/favicon.svg`,
+          address: {
+            '@type': 'PostalAddress',
+            addressLocality: 'Abidjan',
+            addressCountry: 'CI',
+          },
         }}
-      >
-        <Box
-          component="img"
-          src={heroImage}
-          alt="Madame Tibetia"
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: 'center 20%',
-            transform: 'scale(1.03)',
-            transition: 'transform 12s ease-out',
-          }}
-        />
-        <Box
-          sx={{
-            position: 'absolute',
-            inset: 0,
-            background:
-              'linear-gradient(to bottom, rgba(14,14,14,0.25) 0%, rgba(14,14,14,0.48) 40%, rgba(14,14,14,0.88) 100%)',
-          }}
-        />
+      />
 
-        {/* Accent line top */}
+      <Box sx={{ bgcolor: T.ivory }}>
+        {/* ─── HERO ─────────────────────────────────────────────── */}
         <Box
           sx={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 3,
-            background: `linear-gradient(90deg, transparent, ${T.gold}, transparent)`,
-            opacity: 0.7,
-            zIndex: 2,
-          }}
-        />
-
-        <Container
-          maxWidth="lg"
-          sx={{
+            minHeight: { xs: '90vh', md: '100vh' },
             position: 'relative',
-            zIndex: 1,
-            textAlign: 'center',
-            py: { xs: 8, md: 12 },
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
           }}
         >
-          <Fade in timeout={1000}>
-            <Box>
-              <Typography
-                sx={{
-                  color: alpha('#fff', 0.8),
-                  letterSpacing: 7,
-                  fontWeight: 500,
-                  fontSize: { xs: '0.68rem', md: '0.78rem' },
-                  textTransform: 'uppercase',
-                  mb: 3.5,
-                  fontFamily: T.fontSans,
-                }}
-              >
-                Madame Tibetia
-              </Typography>
-
-              <Typography
-                sx={{
-                  color: '#fff',
-                  fontFamily: T.fontSerif,
-                  fontWeight: 400,
-                  fontSize: { xs: '2.7rem', sm: '3.5rem', md: '4.7rem' },
-                  lineHeight: 1.06,
-                  letterSpacing: -1.4,
-                  mb: 2.8,
-                  maxWidth: 860,
-                  mx: 'auto',
-                }}
-              >
-                L’élégance est un art
-                <br />
-                <Box
-                  component="span"
-                  sx={{
-                    fontStyle: 'italic',
-                    color: alpha('#fff', 0.9),
-                  }}
-                >
-                  et une bonne qualité de vie
-                </Box>
-              </Typography>
-
-              <Typography
-                sx={{
-                  color: alpha('#fff', 0.65),
-                  mb: 6.5,
-                  fontWeight: 300,
-                  fontSize: { xs: '0.9rem', md: '1.05rem' },
-                  letterSpacing: 3,
-                  textTransform: 'uppercase',
-                  fontFamily: T.fontSans,
-                }}
-              >
-                Soyez la bienvenue
-              </Typography>
-
-              <Button
-                component={Link}
-                to="/formations"
-                variant="contained"
-                size="large"
-                sx={{
-                  bgcolor: '#fff',
-                  color: T.ink,
-                  px: { xs: 4.5, md: 6.5 },
-                  py: 1.9,
-                  borderRadius: 2,
-                  textTransform: 'uppercase',
-                  fontSize: { xs: '0.76rem', md: '0.84rem' },
-                  letterSpacing: 2.8,
-                  fontWeight: 700,
-                  fontFamily: T.fontSans,
-                  boxShadow: '0 16px 48px rgba(0,0,0,0.28)',
-                  transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
-                  '&:hover': {
-                    bgcolor: T.gold,
-                    color: '#fff',
-                    boxShadow: `0 20px 56px ${T.goldGlow}`,
-                    transform: 'translateY(-4px)',
-                  },
-                }}
-                endIcon={<ArrowForward sx={{ fontSize: 18 }} />}
-              >
-                Commencer à apprendre
-              </Button>
-            </Box>
-          </Fade>
-        </Container>
-      </Box>
-
-      {/* ─── SELF-STUDY ───────────────────────────────────────── */}
-      <Box sx={{ py: { xs: 9, md: 13 }, bgcolor: T.ivory }}>
-        <Container maxWidth="lg">
-          <Box sx={{ textAlign: 'center', mb: 6.5 }}>
-            <Typography
-              sx={{
-                color: T.gold,
-                fontSize: '0.68rem',
-                letterSpacing: 3.8,
-                textTransform: 'uppercase',
-                fontWeight: 700,
-                fontFamily: T.fontSans,
-                mb: 1.8,
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 1,
-                bgcolor: T.goldSoft,
-                px: 2,
-                py: 0.7,
-                borderRadius: 1,
-              }}
-            >
-              <AutoAwesome sx={{ fontSize: 14 }} />
-              Apprentissage
-            </Typography>
-            <Typography
-              sx={{
-                fontWeight: 400,
-                color: T.textPrimary,
-                mb: 1.8,
-                fontFamily: T.fontSerif,
-                fontSize: { xs: '2.3rem', md: '3.1rem' },
-                letterSpacing: -0.7,
-              }}
-            >
-              Self-Study
-            </Typography>
-            <Typography
-              sx={{
-                color: T.textSecondary,
-                maxWidth: 480,
-                mx: 'auto',
-                fontSize: '1.02rem',
-                fontFamily: T.fontSans,
-                fontWeight: 300,
-                lineHeight: 1.6,
-              }}
-            >
-              Formations en ligne et programmes de relooking
-            </Typography>
-          </Box>
-
-          {/* Tabs */}
+          <Box
+            component="img"
+            src={heroImage}
+            alt="Madame Tibetia"
+            sx={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: 'center 20%',
+              transform: 'scale(1.02)',
+            }}
+          />
           <Box
             sx={{
-              display: 'flex',
-              justifyContent: 'center',
-              gap: 1.2,
-              mb: 6.5,
-              p: 0.6,
-              bgcolor: T.ivoryDeep,
-              borderRadius: 2,
-              width: 'fit-content',
-              mx: 'auto',
-              border: `1px solid ${T.border}`,
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(to bottom, rgba(14,14,14,0.25) 0%, rgba(14,14,14,0.5) 45%, rgba(14,14,14,0.78) 100%)',
+            }}
+          />
+
+          <Container
+            maxWidth="lg"
+            sx={{
+              position: 'relative',
+              zIndex: 1,
+              textAlign: 'center',
+              py: 10,
             }}
           >
-            {['elegance', 'relooking'].map((tab) => (
-              <Button
-                key={tab}
-                onClick={() => setSelfStudyTab(tab)}
-                sx={{
-                  px: 3.8,
-                  py: 1.25,
-                  borderRadius: 1.5,
-                  textTransform: 'uppercase',
-                  fontWeight: 700,
-                  fontSize: '0.7rem',
-                  letterSpacing: 2.2,
-                  fontFamily: T.fontSans,
-                  bgcolor: selfStudyTab === tab ? T.ink : 'transparent',
-                  color: selfStudyTab === tab ? '#fff' : T.textSecondary,
-                  minWidth: 140,
-                  transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
-                  boxShadow:
-                    selfStudyTab === tab
-                      ? '0 4px 16px rgba(14,14,14,0.15)'
-                      : 'none',
-                  '&:hover': {
-                    bgcolor: selfStudyTab === tab ? T.inkSoft : alpha(T.gold, 0.08),
-                    color: selfStudyTab === tab ? '#fff' : T.gold,
-                  },
-                }}
-              >
-                {tab === 'elegance' ? 'Elegance Times' : 'Relooking'}
-              </Button>
-            ))}
-          </Box>
-
-          <Box sx={{ position: 'relative' }}>
-            <IconButton
-              onClick={() => scrollLeft(selfStudyScrollRef)}
+            <Typography
               sx={{
-                position: 'absolute',
-                left: { xs: -8, md: -22 },
-                top: '50%',
-                transform: 'translateY(-50%)',
-                zIndex: 2,
-                bgcolor: T.surface,
-                border: `1px solid ${T.border}`,
-                width: 48,
-                height: 48,
-                borderRadius: 1.5,
-                display: { xs: 'none', sm: 'flex' },
-                transition: 'all 0.3s ease',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-                '&:hover': {
-                  bgcolor: T.ink,
-                  color: '#fff',
-                  borderColor: T.ink,
-                  transform: 'translateY(-50%) scale(1.06)',
-                },
+                color: 'rgba(255,255,255,0.75)',
+                letterSpacing: 5,
+                fontWeight: 500,
+                fontSize: { xs: '0.68rem', md: '0.75rem' },
+                mb: 3,
+                textTransform: 'uppercase',
+                fontFamily: T.fontSans,
               }}
             >
-              <ArrowBack sx={{ fontSize: 18 }} />
-            </IconButton>
+              Madame Tibetia
+            </Typography>
 
-            <Box
-              ref={selfStudyScrollRef}
+            <Typography
+              component="h1"
               sx={{
-                display: 'flex',
-                gap: 3.2,
-                overflowX: 'auto',
-                py: 2,
-                px: 0.5,
-                scrollBehavior: 'smooth',
-                '&::-webkit-scrollbar': { height: 4 },
-                '&::-webkit-scrollbar-track': { bgcolor: T.ivoryDeep, borderRadius: 2 },
-                '&::-webkit-scrollbar-thumb': {
-                  bgcolor: T.borderStrong,
-                  borderRadius: 2,
-                },
+                fontSize: { xs: '2.2rem', sm: '3rem', md: '3.8rem', lg: '4.3rem' },
+                fontWeight: 400,
+                color: '#fff',
+                lineHeight: 1.15,
+                mb: 3,
+                fontFamily: T.fontSerif,
+                maxWidth: 900,
+                mx: 'auto',
+                letterSpacing: -0.5,
               }}
             >
-              {getSelfStudyData().map((item) => renderSelfStudyCard(item))}
-            </Box>
+              Ressource d’apprentissage pour
+              <br />
+              <Box component="span" sx={{ fontStyle: 'italic', color: 'rgba(255,255,255,0.92)' }}>
+                avoir la confiance
+              </Box>
+              <br />
+              <Box component="span" sx={{ fontStyle: 'italic', color: 'rgba(255,255,255,0.92)' }}>
+                et une bonne qualité de vie
+              </Box>
+            </Typography>
 
-            <IconButton
-              onClick={() => scrollRight(selfStudyScrollRef)}
+            <Typography
               sx={{
-                position: 'absolute',
-                right: { xs: -8, md: -22 },
-                top: '50%',
-                transform: 'translateY(-50%)',
-                zIndex: 2,
-                bgcolor: T.surface,
-                border: `1px solid ${T.border}`,
-                width: 48,
-                height: 48,
-                borderRadius: 1.5,
-                display: { xs: 'none', sm: 'flex' },
-                transition: 'all 0.3s ease',
-                boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
-                '&:hover': {
-                  bgcolor: T.ink,
-                  color: '#fff',
-                  borderColor: T.ink,
-                  transform: 'translateY(-50%) scale(1.06)',
-                },
+                color: 'rgba(255,255,255,0.7)',
+                mb: 6,
+                fontWeight: 300,
+                fontSize: { xs: '0.95rem', md: '1.1rem' },
+                letterSpacing: 2.5,
+                textTransform: 'uppercase',
+                fontFamily: T.fontSans,
               }}
             >
-              <ArrowForward sx={{ fontSize: 18 }} />
-            </IconButton>
-          </Box>
+              Soyez la bienvenue
+            </Typography>
 
-          <Box sx={{ textAlign: 'center', mt: 6.5 }}>
             <Button
               component={Link}
-              to={selfStudyTab === 'elegance' ? '/formations' : '/relooking/femme'}
+              to="/formations"
+              variant="contained"
+              size="large"
               sx={{
-                color: T.textPrimary,
-                fontSize: '0.76rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                letterSpacing: 2.2,
-                borderBottom: `1.5px solid ${T.borderStrong}`,
+                bgcolor: '#fff',
+                color: T.ink,
+                px: { xs: 4.5, md: 6 },
+                py: 1.8,
                 borderRadius: 0,
-                pb: 0.7,
+                textTransform: 'uppercase',
+                fontSize: { xs: '0.78rem', md: '0.85rem' },
+                letterSpacing: 2.5,
+                fontWeight: 600,
                 fontFamily: T.fontSans,
-                transition: 'all 0.3s ease',
+                boxShadow: '0 12px 40px rgba(0,0,0,0.25)',
+                transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                 '&:hover': {
-                  borderColor: T.gold,
-                  color: T.gold,
-                  bgcolor: 'transparent',
+                  bgcolor: T.gold,
+                  color: '#fff',
+                  boxShadow: `0 16px 48px ${T.goldGlow}`,
+                  transform: 'translateY(-3px)',
                 },
               }}
+              endIcon={<ArrowForward sx={{ fontSize: 18 }} />}
             >
-              Voir tous les programmes →
+              Commencer à apprendre
             </Button>
-          </Box>
-        </Container>
-      </Box>
+          </Container>
+        </Box>
 
-      {/* ─── BOUTIQUE ─────────────────────────────────────────── */}
-      <Box sx={{ py: { xs: 9, md: 13 }, bgcolor: T.surface }}>
-        <Container maxWidth="lg">
-          <Box sx={{ textAlign: 'center', mb: 6.5 }}>
-            <Typography
-              sx={{
-                color: T.gold,
-                fontSize: '0.68rem',
-                letterSpacing: 3.8,
-                textTransform: 'uppercase',
-                fontWeight: 700,
-                fontFamily: T.fontSans,
-                mb: 1.8,
-              }}
-            >
-              Sélection
-            </Typography>
-            <Typography
-              sx={{
-                fontWeight: 400,
-                color: T.textPrimary,
-                mb: 1.8,
-                fontFamily: T.fontSerif,
-                fontSize: { xs: '2.3rem', md: '3.1rem' },
-                letterSpacing: -0.7,
-              }}
-            >
-              Boutique élégante
-            </Typography>
-            <Typography
-              sx={{
-                color: T.textSecondary,
-                maxWidth: 500,
-                mx: 'auto',
-                fontSize: '1.02rem',
-                fontFamily: T.fontSans,
-                fontWeight: 300,
-                lineHeight: 1.6,
-              }}
-            >
-              Des produits sélectionnés avec soin pour votre bien-être et votre
-              élégance
-            </Typography>
-          </Box>
-
-          {produits.length === 0 && !loading ? (
-            <Box sx={{ textAlign: 'center', py: 7, color: T.textMuted }}>
-              <Typography sx={{ fontFamily: T.fontSans }}>
-                Aucun produit disponible pour le moment.
+        {/* ─── SELF-STUDY ───────────────────────────────────────── */}
+        <Box sx={{ py: { xs: 8, md: 12 }, bgcolor: T.ivory }}>
+          <Container maxWidth="lg">
+            <Box sx={{ textAlign: 'center', mb: 6 }}>
+              <Typography
+                sx={{
+                  color: T.gold,
+                  fontSize: '0.7rem',
+                  letterSpacing: 3.5,
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                  fontFamily: T.fontSans,
+                  mb: 1.5,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 1,
+                }}
+              >
+                <AutoAwesome sx={{ fontSize: 14 }} />
+                Apprentissage
+              </Typography>
+              <Typography
+                component="h2"
+                sx={{
+                  fontWeight: 400,
+                  color: T.textPrimary,
+                  mb: 1.5,
+                  fontFamily: T.fontSerif,
+                  fontSize: { xs: '2.2rem', md: '3rem' },
+                  letterSpacing: -0.5,
+                }}
+              >
+                Self-Study
+              </Typography>
+              <Typography
+                sx={{
+                  color: T.textSecondary,
+                  maxWidth: 460,
+                  mx: 'auto',
+                  fontSize: '1rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
+                }}
+              >
+                Formations en ligne et programmes de relooking
               </Typography>
             </Box>
-          ) : (
+
+            {/* Onglets */}
+            <Box sx={{ display: 'flex', justifyContent: 'center', gap: 1.5, mb: 6 }}>
+              {['elegance', 'relooking'].map((tab) => (
+                <Button
+                  key={tab}
+                  onClick={() => setSelfStudyTab(tab)}
+                  sx={{
+                    px: 3.5,
+                    py: 1.2,
+                    borderRadius: 0,
+                    textTransform: 'uppercase',
+                    fontWeight: 600,
+                    fontSize: '0.72rem',
+                    letterSpacing: 2,
+                    fontFamily: T.fontSans,
+                    bgcolor: selfStudyTab === tab ? T.ink : 'transparent',
+                    color: selfStudyTab === tab ? '#fff' : T.textSecondary,
+                    border: selfStudyTab === tab ? 'none' : `1px solid ${T.borderStrong}`,
+                    transition: 'all 0.3s ease',
+                    '&:hover': {
+                      bgcolor: selfStudyTab === tab ? T.inkSoft : T.goldSoft,
+                      color: selfStudyTab === tab ? '#fff' : T.gold,
+                      borderColor: selfStudyTab === tab ? 'transparent' : T.gold,
+                    },
+                  }}
+                >
+                  {tab === 'elegance' ? 'Elegance Times' : 'Relooking'}
+                </Button>
+              ))}
+            </Box>
+
             <Box sx={{ position: 'relative' }}>
               <IconButton
-                onClick={() => scrollLeft(boutiqueScrollRef)}
+                onClick={() => scrollLeft(selfStudyScrollRef)}
                 sx={{
                   position: 'absolute',
-                  left: { xs: -8, md: -22 },
+                  left: { xs: -10, md: -20 },
                   top: '50%',
                   transform: 'translateY(-50%)',
                   zIndex: 2,
                   bgcolor: T.surface,
                   border: `1px solid ${T.border}`,
-                  width: 48,
-                  height: 48,
-                  borderRadius: 1.5,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 0,
                   display: { xs: 'none', sm: 'flex' },
                   transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
                   '&:hover': {
                     bgcolor: T.ink,
                     color: '#fff',
                     borderColor: T.ink,
-                    transform: 'translateY(-50%) scale(1.06)',
                   },
                 }}
               >
@@ -1237,174 +993,310 @@ const Home = () => {
               </IconButton>
 
               <Box
-                ref={boutiqueScrollRef}
+                ref={selfStudyScrollRef}
                 sx={{
                   display: 'flex',
-                  gap: 3.2,
+                  gap: 3,
                   overflowX: 'auto',
-                  py: 2,
+                  py: 1.5,
                   px: 0.5,
                   scrollBehavior: 'smooth',
                   '&::-webkit-scrollbar': { height: 4 },
-                  '&::-webkit-scrollbar-track': {
-                    bgcolor: T.ivoryDeep,
-                    borderRadius: 2,
-                  },
-                  '&::-webkit-scrollbar-thumb': {
-                    bgcolor: T.borderStrong,
-                    borderRadius: 2,
-                  },
+                  '&::-webkit-scrollbar-track': { bgcolor: T.ivoryDeep },
+                  '&::-webkit-scrollbar-thumb': { bgcolor: T.borderStrong },
                 }}
               >
-                {produits.map((product) => renderBoutiqueCard(product))}
+                {getSelfStudyData().map((item) => renderSelfStudyCard(item))}
               </Box>
 
               <IconButton
-                onClick={() => scrollRight(boutiqueScrollRef)}
+                onClick={() => scrollRight(selfStudyScrollRef)}
                 sx={{
                   position: 'absolute',
-                  right: { xs: -8, md: -22 },
+                  right: { xs: -10, md: -20 },
                   top: '50%',
                   transform: 'translateY(-50%)',
                   zIndex: 2,
                   bgcolor: T.surface,
                   border: `1px solid ${T.border}`,
-                  width: 48,
-                  height: 48,
-                  borderRadius: 1.5,
+                  width: 44,
+                  height: 44,
+                  borderRadius: 0,
                   display: { xs: 'none', sm: 'flex' },
                   transition: 'all 0.3s ease',
-                  boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
                   '&:hover': {
                     bgcolor: T.ink,
                     color: '#fff',
                     borderColor: T.ink,
-                    transform: 'translateY(-50%) scale(1.06)',
                   },
                 }}
               >
                 <ArrowForward sx={{ fontSize: 18 }} />
               </IconButton>
             </Box>
-          )}
 
-          <Box sx={{ textAlign: 'center', mt: 6.5 }}>
-            <Button
-              component={Link}
-              to="/boutique"
-              variant="contained"
-              sx={{
-                bgcolor: T.ink,
-                color: '#fff',
-                px: 5.5,
-                py: 1.7,
-                borderRadius: 2,
-                textTransform: 'uppercase',
-                fontSize: '0.74rem',
-                letterSpacing: 2.6,
-                fontWeight: 700,
-                fontFamily: T.fontSans,
-                boxShadow: '0 8px 28px rgba(14,14,14,0.15)',
-                transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
-                '&:hover': {
-                  bgcolor: T.gold,
-                  boxShadow: `0 14px 36px ${T.goldGlow}`,
-                  transform: 'translateY(-3px)',
-                },
-              }}
-              endIcon={<ArrowForward sx={{ fontSize: 17 }} />}
-            >
-              Voir toute la boutique
-            </Button>
-          </Box>
-        </Container>
-      </Box>
+            <Box sx={{ textAlign: 'center', mt: 6 }}>
+              <Button
+                component={Link}
+                to={selfStudyTab === 'elegance' ? '/formations' : '/relooking/femme'}
+                sx={{
+                  color: T.textPrimary,
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  textTransform: 'uppercase',
+                  letterSpacing: 2,
+                  borderBottom: `1px solid ${T.borderStrong}`,
+                  borderRadius: 0,
+                  pb: 0.6,
+                  fontFamily: T.fontSans,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    borderColor: T.gold,
+                    color: T.gold,
+                    bgcolor: 'transparent',
+                  },
+                }}
+              >
+                Voir tous les programmes →
+              </Button>
+            </Box>
+          </Container>
+        </Box>
 
-      {/* ─── ÉVÉNEMENTS ───────────────────────────────────────── */}
-      <Box sx={{ py: { xs: 9, md: 13 }, bgcolor: T.ivory }}>
-        <Container maxWidth="lg">
-          <Box sx={{ textAlign: 'center', mb: 6.5 }}>
-            <Typography
-              sx={{
-                color: T.gold,
-                fontSize: '0.68rem',
-                letterSpacing: 3.8,
-                textTransform: 'uppercase',
-                fontWeight: 700,
-                fontFamily: T.fontSans,
-                mb: 1.8,
-              }}
-            >
-              Agenda
-            </Typography>
-            <Typography
-              sx={{
-                fontWeight: 400,
-                color: T.textPrimary,
-                mb: 1.8,
-                fontFamily: T.fontSerif,
-                fontSize: { xs: '2.3rem', md: '3.1rem' },
-                letterSpacing: -0.7,
-              }}
-            >
-              Événements à venir
-            </Typography>
-            <Typography
-              sx={{
-                color: T.textSecondary,
-                maxWidth: 480,
-                mx: 'auto',
-                fontSize: '1.02rem',
-                fontFamily: T.fontSans,
-                fontWeight: 300,
-                lineHeight: 1.6,
-              }}
-            >
-              Participez à nos prochains événements pour vivre une expérience unique
-            </Typography>
-          </Box>
+        {/* ─── BOUTIQUE (depuis la BDD) ─────────────────────────── */}
+        <Box sx={{ py: { xs: 8, md: 12 }, bgcolor: T.surface }}>
+          <Container maxWidth="lg">
+            <Box sx={{ textAlign: 'center', mb: 6 }}>
+              <Typography
+                sx={{
+                  color: T.gold,
+                  fontSize: '0.7rem',
+                  letterSpacing: 3.5,
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                  fontFamily: T.fontSans,
+                  mb: 1.5,
+                }}
+              >
+                Sélection
+              </Typography>
+              <Typography
+                component="h2"
+                sx={{
+                  fontWeight: 400,
+                  color: T.textPrimary,
+                  mb: 1.5,
+                  fontFamily: T.fontSerif,
+                  fontSize: { xs: '2.2rem', md: '3rem' },
+                  letterSpacing: -0.5,
+                }}
+              >
+                Boutique élégante
+              </Typography>
+              <Typography
+                sx={{
+                  color: T.textSecondary,
+                  maxWidth: 480,
+                  mx: 'auto',
+                  fontSize: '1rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
+                }}
+              >
+                Des produits sélectionnés avec soin pour votre bien-être et votre élégance
+              </Typography>
+            </Box>
 
-          <Grid container spacing={3.5}>
-            {evenements.map((evenement, idx) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4 }} key={evenement.id}>
-                <Grow in timeout={400 + idx * 120}>
+            {produits.length === 0 ? (
+              <Box
+                sx={{
+                  textAlign: 'center',
+                  py: 6,
+                  color: T.textMuted,
+                  fontFamily: T.fontSans,
+                }}
+              >
+                Aucun produit disponible pour le moment.
+              </Box>
+            ) : (
+              <Box sx={{ position: 'relative' }}>
+                <IconButton
+                  onClick={() => scrollLeft(boutiqueScrollRef)}
+                  sx={{
+                    position: 'absolute',
+                    left: { xs: -10, md: -20 },
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 2,
+                    bgcolor: T.surface,
+                    border: `1px solid ${T.border}`,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 0,
+                    display: { xs: 'none', sm: 'flex' },
+                    transition: 'all 0.3s ease',
+                    '&:hover': {
+                      bgcolor: T.ink,
+                      color: '#fff',
+                      borderColor: T.ink,
+                    },
+                  }}
+                >
+                  <ArrowBack sx={{ fontSize: 18 }} />
+                </IconButton>
+
+                <Box
+                  ref={boutiqueScrollRef}
+                  sx={{
+                    display: 'flex',
+                    gap: 3,
+                    overflowX: 'auto',
+                    py: 1.5,
+                    px: 0.5,
+                    scrollBehavior: 'smooth',
+                    '&::-webkit-scrollbar': { height: 4 },
+                    '&::-webkit-scrollbar-track': { bgcolor: T.ivoryDeep },
+                    '&::-webkit-scrollbar-thumb': { bgcolor: T.borderStrong },
+                  }}
+                >
+                  {produits.map((product) => renderBoutiqueCard(product))}
+                </Box>
+
+                <IconButton
+                  onClick={() => scrollRight(boutiqueScrollRef)}
+                  sx={{
+                    position: 'absolute',
+                    right: { xs: -10, md: -20 },
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    zIndex: 2,
+                    bgcolor: T.surface,
+                    border: `1px solid ${T.border}`,
+                    width: 44,
+                    height: 44,
+                    borderRadius: 0,
+                    display: { xs: 'none', sm: 'flex' },
+                    transition: 'all 0.3s ease',
+                    '&:hover': {
+                      bgcolor: T.ink,
+                      color: '#fff',
+                      borderColor: T.ink,
+                    },
+                  }}
+                >
+                  <ArrowForward sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Box>
+            )}
+
+            <Box sx={{ textAlign: 'center', mt: 6 }}>
+              <Button
+                component={Link}
+                to="/boutique"
+                variant="contained"
+                sx={{
+                  bgcolor: T.ink,
+                  color: '#fff',
+                  px: 5,
+                  py: 1.6,
+                  borderRadius: 0,
+                  textTransform: 'uppercase',
+                  fontSize: '0.75rem',
+                  letterSpacing: 2.5,
+                  fontWeight: 600,
+                  fontFamily: T.fontSans,
+                  transition: 'all 0.35s cubic-bezier(0.16, 1, 0.3, 1)',
+                  '&:hover': {
+                    bgcolor: T.gold,
+                    boxShadow: `0 12px 32px ${T.goldGlow}`,
+                    transform: 'translateY(-2px)',
+                  },
+                }}
+                endIcon={<ArrowForward sx={{ fontSize: 16 }} />}
+              >
+                Voir toute la boutique
+              </Button>
+            </Box>
+          </Container>
+        </Box>
+
+        {/* ─── ÉVÉNEMENTS ───────────────────────────────────────── */}
+        <Box sx={{ py: { xs: 8, md: 12 }, bgcolor: T.ivory }}>
+          <Container maxWidth="lg">
+            <Box sx={{ textAlign: 'center', mb: 6 }}>
+              <Typography
+                sx={{
+                  color: T.gold,
+                  fontSize: '0.7rem',
+                  letterSpacing: 3.5,
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                  fontFamily: T.fontSans,
+                  mb: 1.5,
+                }}
+              >
+                Agenda
+              </Typography>
+              <Typography
+                component="h2"
+                sx={{
+                  fontWeight: 400,
+                  color: T.textPrimary,
+                  mb: 1.5,
+                  fontFamily: T.fontSerif,
+                  fontSize: { xs: '2.2rem', md: '3rem' },
+                  letterSpacing: -0.5,
+                }}
+              >
+                Événements à venir
+              </Typography>
+              <Typography
+                sx={{
+                  color: T.textSecondary,
+                  maxWidth: 460,
+                  mx: 'auto',
+                  fontSize: '1rem',
+                  fontFamily: T.fontSans,
+                  fontWeight: 300,
+                }}
+              >
+                Participez à nos prochains événements pour vivre une expérience unique
+              </Typography>
+            </Box>
+
+            <Grid container spacing={3.5}>
+              {evenements.map((evenement) => (
+                <Grid size={{ xs: 12, sm: 6, md: 4 }} key={evenement.id}>
                   <Card
                     elevation={0}
                     sx={{
-                      borderRadius: 2.5,
+                      borderRadius: 0,
                       border: `1px solid ${T.border}`,
                       overflow: 'hidden',
                       height: '100%',
                       bgcolor: T.surface,
-                      transition: 'all 0.45s cubic-bezier(0.16, 1, 0.3, 1)',
+                      transition: 'all 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
                       '&:hover': {
-                        transform: 'translateY(-10px)',
-                        boxShadow: `0 32px 64px -16px ${alpha(T.ink, 0.14)}`,
-                        borderColor: alpha(T.gold, 0.45),
-                        '& .event-img': { transform: 'scale(1.06)' },
-                        '& .event-btn': {
-                          bgcolor: T.ink,
-                          color: '#fff',
-                          borderColor: T.ink,
-                        },
+                        transform: 'translateY(-8px)',
+                        boxShadow: `0 24px 48px rgba(14,14,14,0.08)`,
+                        borderColor: T.borderStrong,
+                        '& .event-img': { transform: 'scale(1.05)' },
                       },
                     }}
                   >
                     {evenement.image && (
-                      <Box sx={{ height: 210, overflow: 'hidden' }}>
+                      <Box sx={{ height: 200, overflow: 'hidden' }}>
                         <CardMedia
                           component="img"
                           className="event-img"
-                          height="210"
-                          image={getMediaUrl(evenement.image)}
+                          height="200"
+                          image={getMediaUrl(evenement.image_url || evenement.image)}
                           alt={evenement.titre}
-                          onError={(e) => {
-                            e.target.style.display = 'none';
-                          }}
+                          loading="lazy"
+                          onError={handleImageError(FALLBACK_IMAGE)}
                           sx={{
                             objectFit: 'cover',
-                            transition:
-                              'transform 0.8s cubic-bezier(0.16, 1, 0.3, 1)',
+                            transition: 'transform 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
                           }}
                         />
                       </Box>
@@ -1413,30 +1305,28 @@ const Home = () => {
                       <Typography
                         sx={{
                           color: T.gold,
-                          fontWeight: 700,
+                          fontWeight: 600,
                           fontSize: '0.68rem',
-                          letterSpacing: 1.6,
+                          letterSpacing: 1.5,
                           textTransform: 'uppercase',
                           fontFamily: T.fontSans,
-                          mb: 1.4,
+                          mb: 1.2,
                         }}
                       >
-                        {new Date(evenement.date_debut).toLocaleDateString(
-                          'fr-FR',
-                          {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                          }
-                        )}
+                        {new Date(evenement.date_debut).toLocaleDateString('fr-FR', {
+                          day: 'numeric',
+                          month: 'long',
+                          year: 'numeric',
+                        })}
                       </Typography>
                       <Typography
+                        component="h3"
                         sx={{
                           fontWeight: 500,
                           color: T.textPrimary,
-                          mb: 1.1,
+                          mb: 1,
                           fontFamily: T.fontSerif,
-                          fontSize: '1.3rem',
+                          fontSize: '1.25rem',
                           lineHeight: 1.25,
                         }}
                       >
@@ -1445,8 +1335,8 @@ const Home = () => {
                       <Typography
                         sx={{
                           color: T.textSecondary,
-                          fontSize: '0.9rem',
-                          mb: 0.6,
+                          fontSize: '0.88rem',
+                          mb: 0.5,
                           fontFamily: T.fontSans,
                         }}
                       >
@@ -1455,8 +1345,8 @@ const Home = () => {
                       <Typography
                         sx={{
                           color: T.textMuted,
-                          fontSize: '0.86rem',
-                          mb: 3.2,
+                          fontSize: '0.85rem',
+                          mb: 3,
                           fontFamily: T.fontSans,
                         }}
                       >
@@ -1467,7 +1357,6 @@ const Home = () => {
                           display: 'flex',
                           justifyContent: 'space-between',
                           alignItems: 'center',
-                          gap: 1.5,
                         }}
                       >
                         <Typography
@@ -1477,27 +1366,29 @@ const Home = () => {
                             fontFamily: T.fontSans,
                           }}
                         >
-                          Places : {evenement.places_restantes}/
-                          {evenement.places_total}
+                          Places : {evenement.places_restantes}/{evenement.places_total}
                         </Typography>
                         <Button
                           component={Link}
                           to={`/evenements/${evenement.id}`}
                           size="small"
-                          className="event-btn"
                           sx={{
-                            borderRadius: 1.5,
-                            border: `1.5px solid ${T.borderStrong}`,
+                            borderRadius: 0,
+                            border: `1px solid ${T.borderStrong}`,
                             color: T.textPrimary,
                             textTransform: 'uppercase',
-                            fontWeight: 700,
+                            fontWeight: 600,
                             fontSize: '0.68rem',
                             letterSpacing: 1.5,
-                            px: 2.6,
-                            py: 0.95,
+                            px: 2.5,
+                            py: 0.9,
                             fontFamily: T.fontSans,
                             transition: 'all 0.3s ease',
-                            flexShrink: 0,
+                            '&:hover': {
+                              borderColor: T.ink,
+                              bgcolor: T.ink,
+                              color: '#fff',
+                            },
                           }}
                         >
                           Participer
@@ -1505,106 +1396,104 @@ const Home = () => {
                       </Box>
                     </CardContent>
                   </Card>
-                </Grow>
-              </Grid>
-            ))}
-          </Grid>
+                </Grid>
+              ))}
+            </Grid>
 
-          <Box sx={{ textAlign: 'center', mt: 6.5 }}>
-            <Button
-              component={Link}
-              to="/evenements"
+            <Box sx={{ textAlign: 'center', mt: 6 }}>
+              <Button
+                component={Link}
+                to="/evenements"
+                sx={{
+                  border: `1px solid ${T.borderStrong}`,
+                  color: T.textPrimary,
+                  borderRadius: 0,
+                  px: 5,
+                  py: 1.5,
+                  textTransform: 'uppercase',
+                  fontWeight: 600,
+                  fontSize: '0.72rem',
+                  letterSpacing: 2,
+                  fontFamily: T.fontSans,
+                  transition: 'all 0.3s ease',
+                  '&:hover': {
+                    borderColor: T.ink,
+                    bgcolor: T.ink,
+                    color: '#fff',
+                  },
+                }}
+              >
+                Voir tous les événements
+              </Button>
+            </Box>
+          </Container>
+        </Box>
+
+        {/* ─── COOKIE BANNER ────────────────────────────────────── */}
+        {!cookieAccepted && (
+          <Box
+            sx={{
+              position: 'fixed',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              bgcolor: alpha(T.ink, 0.97),
+              backdropFilter: 'blur(12px)',
+              color: '#fff',
+              py: 2,
+              px: { xs: 2.5, md: 5 },
+              zIndex: 1200,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 2,
+              borderTop: `1px solid rgba(255,255,255,0.08)`,
+            }}
+          >
+            <Typography
               sx={{
-                border: `1.5px solid ${T.borderStrong}`,
-                color: T.textPrimary,
-                borderRadius: 2,
-                px: 5.5,
-                py: 1.6,
-                textTransform: 'uppercase',
-                fontWeight: 700,
-                fontSize: '0.72rem',
-                letterSpacing: 2.2,
+                color: 'rgba(255,255,255,0.8)',
+                fontSize: '0.82rem',
                 fontFamily: T.fontSans,
-                transition: 'all 0.35s ease',
+                fontWeight: 300,
+              }}
+            >
+              Ce site utilise des cookies pour vous offrir la meilleure expérience.{' '}
+              <Link
+                to="/privacy"
+                style={{ color: T.gold, textDecoration: 'underline' }}
+              >
+                En savoir plus
+              </Link>
+            </Typography>
+            <Button
+              onClick={acceptCookies}
+              variant="contained"
+              sx={{
+                bgcolor: '#fff',
+                color: T.ink,
+                borderRadius: 0,
+                px: 3.5,
+                py: 1,
+                textTransform: 'uppercase',
+                fontSize: '0.7rem',
+                letterSpacing: 1.8,
+                fontWeight: 600,
+                fontFamily: T.fontSans,
+                transition: 'all 0.3s ease',
                 '&:hover': {
-                  borderColor: T.ink,
-                  bgcolor: T.ink,
+                  bgcolor: T.gold,
                   color: '#fff',
-                  transform: 'translateY(-2px)',
                 },
               }}
             >
-              Voir tous les événements
+              Accepter
             </Button>
           </Box>
-        </Container>
+        )}
       </Box>
-
-      {/* ─── COOKIE BANNER ────────────────────────────────────── */}
-      {!cookieAccepted && (
-        <Box
-          sx={{
-            position: 'fixed',
-            bottom: 0,
-            left: 0,
-            right: 0,
-            bgcolor: alpha(T.ink, 0.96),
-            backdropFilter: 'blur(16px) saturate(1.3)',
-            color: '#fff',
-            py: 2.2,
-            px: { xs: 2.5, md: 5 },
-            zIndex: 1200,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-            gap: 2,
-            borderTop: `1px solid rgba(255,255,255,0.08)`,
-          }}
-        >
-          <Typography
-            sx={{
-              color: 'rgba(255,255,255,0.82)',
-              fontSize: '0.84rem',
-              fontFamily: T.fontSans,
-              fontWeight: 300,
-              maxWidth: 640,
-            }}
-          >
-            Ce site utilise des cookies pour vous offrir la meilleure expérience.{' '}
-            <Link
-              to="/privacy"
-              style={{ color: T.gold, textDecoration: 'underline' }}
-            >
-              En savoir plus
-            </Link>
-          </Typography>
-          <Button
-            onClick={acceptCookies}
-            variant="contained"
-            sx={{
-              bgcolor: '#fff',
-              color: T.ink,
-              borderRadius: 1.5,
-              px: 3.8,
-              py: 1.1,
-              textTransform: 'uppercase',
-              fontSize: '0.7rem',
-              letterSpacing: 2,
-              fontWeight: 700,
-              fontFamily: T.fontSans,
-              transition: 'all 0.3s ease',
-              '&:hover': {
-                bgcolor: T.gold,
-                color: '#fff',
-              },
-            }}
-          >
-            Accepter
-          </Button>
-        </Box>
-      )}
-    </Box>
+    </>
   );
 };
 

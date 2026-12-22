@@ -1,5 +1,5 @@
 // frontend_public/src/pages/Formations.jsx
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Container,
@@ -35,9 +35,17 @@ import {
   Clear,
 } from '@mui/icons-material';
 import { formationService } from '../services/formationService';
-// ✅ Suppression de getMediaUrl car on utilise désormais l'URL absolue du backend
+import { getMediaUrl } from '../utils/media';
 import heroImage from '../assets/images/tibetia.jpeg';
 
+const STATUTS = [
+  { value: 'PROGRAMME', label: 'Programmé', color: '#3B82F6' },
+  { value: 'LIVE', label: 'En direct', color: '#EF4444' },
+  { value: 'REPLAY', label: 'Replay', color: '#F59E0B' },
+  { value: 'TERMINE', label: 'Terminé', color: '#10B981' },
+];
+
+const PAGE_SIZE = 9;
 
 const Formations = () => {
   const [formations, setFormations] = useState([]);
@@ -48,53 +56,42 @@ const Formations = () => {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
-  const statuts = [
-    { value: 'PROGRAMME', label: 'Programmé', color: '#3B82F6' },
-    { value: 'LIVE', label: 'En direct', color: '#EF4444' },
-    { value: 'REPLAY', label: 'Replay', color: '#F59E0B' },
-    { value: 'TERMINE', label: 'Terminé', color: '#10B981' },
-  ];
-
-  useEffect(() => {
-    fetchFormations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, filterStatut]);
-
-  const fetchFormations = async () => {
+  const fetchFormations = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const params = {
-        page: page,
-        page_size: 9,
-      };
+      const params = { page, page_size: PAGE_SIZE };
       if (filterStatut) params.statut = filterStatut;
 
       const data = await formationService.getFormations(params);
-      console.log('📋 Formations reçues:', data);
-
       const formationsList = data.results || data || [];
       setFormations(formationsList);
-      setTotalPages(Math.ceil((data.count || formationsList.length || 0) / 9));
+      const count = data.count ?? formationsList.length ?? 0;
+      setTotalPages(Math.max(1, Math.ceil(count / PAGE_SIZE)));
     } catch (err) {
-      console.error('❌ Erreur:', err);
+      console.error('❌ Erreur chargement formations:', err);
       setError('Impossible de charger les formations');
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, filterStatut]);
+
+  useEffect(() => {
+    fetchFormations();
+  }, [fetchFormations]);
 
   const handleSearch = () => {
-    if (searchTerm.trim()) {
-      const filtered = formations.filter(
-        (f) =>
-          f.titre?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          f.description?.toLowerCase().includes(searchTerm.toLowerCase())
-      );
-      setFormations(filtered);
-    } else {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) {
       fetchFormations();
+      return;
     }
+    const filtered = formations.filter(
+      (f) =>
+        f.titre?.toLowerCase().includes(term) ||
+        f.description?.toLowerCase().includes(term)
+    );
+    setFormations(filtered);
   };
 
   const handleClearSearch = () => {
@@ -103,7 +100,7 @@ const Formations = () => {
   };
 
   const getStatutChip = (statut) => {
-    const config = statuts.find((s) => s.value === statut);
+    const config = STATUTS.find((s) => s.value === statut);
     if (!config) return <Chip label={statut} size="small" />;
 
     let icon = null;
@@ -191,7 +188,7 @@ const Formations = () => {
   return (
     <Box sx={{ bgcolor: '#F5F7F5', minHeight: '100vh', py: 4 }}>
       <Container maxWidth="lg">
-        {/* ===== EN-TÊTE ===== */}
+        {/* En-tête */}
         <Box sx={{ mb: 5, textAlign: 'center' }}>
           <Typography
             variant="overline"
@@ -241,7 +238,7 @@ const Formations = () => {
           />
         </Box>
 
-        {/* ===== BARRE DE RECHERCHE ===== */}
+        {/* Barre de recherche / filtre */}
         <Paper
           sx={{
             p: 2,
@@ -287,11 +284,14 @@ const Formations = () => {
               <Select
                 labelId="statut-label"
                 value={filterStatut}
-                onChange={(e) => setFilterStatut(e.target.value)}
+                onChange={(e) => {
+                  setPage(1);
+                  setFilterStatut(e.target.value);
+                }}
                 label="Statut"
               >
                 <MenuItem value="">Tous</MenuItem>
-                {statuts.map((s) => (
+                {STATUTS.map((s) => (
                   <MenuItem key={s.value} value={s.value}>
                     {s.label}
                   </MenuItem>
@@ -310,7 +310,7 @@ const Formations = () => {
           </Button>
         </Paper>
 
-        {/* ===== GRILLE ===== */}
+        {/* Grille */}
         {formations.length === 0 ? (
           <Paper
             sx={{
@@ -352,26 +352,24 @@ const Formations = () => {
                     position: 'relative',
                   }}
                 >
-                  {/* Statut */}
                   <Box sx={{ position: 'absolute', top: 12, right: 12, zIndex: 2 }}>
                     {getStatutChip(formation.statut)}
                   </Box>
 
-                  {/* Image - ✅ UTILISATION DE image_url */}
+                  {/* ✅ CORRECTION : image_url au lieu de image */}
                   <CardMedia
                     component="img"
                     height={200}
-                    image={formation.image_url || heroImage}
+                    image={getMediaUrl(formation.image_url) || heroImage}
                     alt={formation.titre}
                     onError={(e) => {
-                      e.target.onerror = null;
-                      e.target.src = heroImage;
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = heroImage;
                     }}
                     sx={{ objectFit: 'cover' }}
                   />
 
                   <CardContent sx={{ flexGrow: 1, p: 2.5 }}>
-                    {/* Titre */}
                     <Typography
                       variant="h6"
                       sx={{
@@ -387,7 +385,6 @@ const Formations = () => {
                       {formation.titre}
                     </Typography>
 
-                    {/* Description courte */}
                     <Typography
                       variant="body2"
                       sx={{
@@ -395,7 +392,6 @@ const Formations = () => {
                         fontSize: '0.85rem',
                         lineHeight: 1.6,
                         mb: 2,
-                        flexGrow: 1,
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -405,29 +401,21 @@ const Formations = () => {
                       {formation.description}
                     </Typography>
 
-                    {/* Infos */}
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.8, mb: 2 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <AttachMoney sx={{ fontSize: 16, color: '#2E7D32' }} />
-                        <Typography
-                          variant="body2"
-                          sx={{ fontWeight: 600, color: '#1A1A1A' }}
-                        >
-                          {formatPrice(formation.prix)}
+                        <Typography variant="body2" sx={{ fontWeight: 600, color: '#1A1A1A' }}>
+                          {formation.prix_formate || formatPrice(formation.prix)}
                         </Typography>
                       </Box>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <AccessTime sx={{ fontSize: 16, color: '#2E7D32' }} />
-                        <Typography
-                          variant="body2"
-                          sx={{ color: '#666666', fontSize: '0.85rem' }}
-                        >
+                        <Typography variant="body2" sx={{ color: '#666666', fontSize: '0.85rem' }}>
                           {formation.duree || 'Durée non spécifiée'}
                         </Typography>
                       </Box>
                     </Box>
 
-                    {/* Bouton */}
                     <Button
                       component={Link}
                       to={`/formations/${formation.id}`}
@@ -453,7 +441,7 @@ const Formations = () => {
           </Grid>
         )}
 
-        {/* ===== PAGINATION ===== */}
+        {/* Pagination */}
         {formations.length > 0 && totalPages > 1 && (
           <Box sx={{ display: 'flex', justifyContent: 'center', mt: 4 }}>
             <Pagination

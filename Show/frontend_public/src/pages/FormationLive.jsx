@@ -1,9 +1,8 @@
 // frontend_public/src/pages/FormationLive.jsx
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   Container,
-  Paper,
   Typography,
   Box,
   Button,
@@ -12,8 +11,6 @@ import {
   Alert,
   IconButton,
   Tooltip,
-  Avatar,
-  Stack,
   Dialog,
   DialogTitle,
   DialogContent,
@@ -31,15 +28,17 @@ import {
   People,
   Fullscreen,
   ExitToApp,
-  CheckCircle,
   Cancel,
 } from '@mui/icons-material';
+import { getMediaUrl } from '../utils/media';
+
+const DEFAULT_LIVE_IMAGE =
+  'https://images.unsplash.com/photo-1571781926291-c77df8097c1f?w=1200&q=80';
 
 const FormationLive = () => {
   const { id } = useParams();
   const navigate = useNavigate();
-  const videoRef = useRef(null);
-  
+
   const [loading, setLoading] = useState(true);
   const [formation, setFormation] = useState(null);
   const [error, setError] = useState(null);
@@ -50,8 +49,7 @@ const FormationLive = () => {
   const [participants, setParticipants] = useState(0);
   const [chatOpen, setChatOpen] = useState(false);
   const [exitDialogOpen, setExitDialogOpen] = useState(false);
-  
-  // ✅ États pour le contrôle admin
+
   const [adminControls, setAdminControls] = useState({
     micAllowed: true,
     cameraAllowed: true,
@@ -61,7 +59,6 @@ const FormationLive = () => {
   });
 
   useEffect(() => {
-    // Récupérer les données de la formation depuis sessionStorage
     const accessData = sessionStorage.getItem('formation_access');
     if (!accessData) {
       navigate('/verifier-code');
@@ -70,7 +67,6 @@ const FormationLive = () => {
 
     try {
       const data = JSON.parse(accessData);
-      // Vérifier si la session est encore valide (30 minutes)
       if (Date.now() - data.timestamp > 30 * 60 * 1000) {
         sessionStorage.removeItem('formation_access');
         navigate('/verifier-code');
@@ -83,58 +79,43 @@ const FormationLive = () => {
     } finally {
       setLoading(false);
     }
-  }, [navigate]);
+  }, [navigate, id]);
 
-  // Simuler les contrôles admin (WebSocket simulation)
+  // Écoute plein écran (pour synchroniser l'état si l'utilisateur appuie sur Échap)
   useEffect(() => {
-    // Simulation des messages admin
-    const interval = setInterval(() => {
-      // Simuler une action admin aléatoire (pour démonstration)
-      const actions = [
-        { micAllowed: false, message: '🔇 Le microphone a été désactivé par l\'admin' },
-        { cameraAllowed: false, message: '📹 La caméra a été désactivée par l\'admin' },
-        { micAllowed: true, cameraAllowed: true, message: '✅ Contrôles réactivés par l\'admin' },
-      ];
-      
-      // Simulation (désactivée pour ne pas perturber)
-      // Vous pouvez activer pour tester
-    }, 30000);
-
-    return () => clearInterval(interval);
+    const handler = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
   const toggleMic = () => {
-    if (!adminControls.micAllowed || adminControls.isMutedByAdmin) {
-      return;
-    }
-    setIsMicOn(!isMicOn);
+    if (!adminControls.micAllowed || adminControls.isMutedByAdmin) return;
+    setIsMicOn((v) => !v);
   };
 
   const toggleCamera = () => {
-    if (!adminControls.cameraAllowed || adminControls.isCameraBlockedByAdmin) {
-      return;
-    }
-    setIsCameraOn(!isCameraOn);
+    if (!adminControls.cameraAllowed || adminControls.isCameraBlockedByAdmin) return;
+    setIsCameraOn((v) => !v);
   };
 
   const toggleScreenShare = () => {
     if (!adminControls.canShareScreen) return;
-    setIsScreenSharing(!isScreenSharing);
+    setIsScreenSharing((v) => !v);
   };
 
-  const toggleFullscreen = () => {
-    if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen();
-      setIsFullscreen(true);
-    } else {
-      document.exitFullscreen();
-      setIsFullscreen(false);
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (err) {
+      console.warn('Plein écran refusé:', err);
     }
   };
 
-  const handleExit = () => {
-    setExitDialogOpen(true);
-  };
+  const handleExit = () => setExitDialogOpen(true);
 
   const confirmExit = () => {
     sessionStorage.removeItem('formation_access');
@@ -143,7 +124,14 @@ const FormationLive = () => {
 
   if (loading) {
     return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '70vh' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          minHeight: '70vh',
+        }}
+      >
         <CircularProgress sx={{ color: '#2E7D32' }} />
       </Box>
     );
@@ -162,9 +150,12 @@ const FormationLive = () => {
     );
   }
 
+  // ✅ CORRECTION : utiliser image_url
+  const liveImage = getMediaUrl(formation.image_url) || DEFAULT_LIVE_IMAGE;
+
   return (
     <Box sx={{ bgcolor: '#0A0A0A', minHeight: '100vh', color: '#FFFFFF' }}>
-      {/* Barre de contrôle supérieure */}
+      {/* Barre supérieure */}
       <Box
         sx={{
           display: 'flex',
@@ -201,14 +192,14 @@ const FormationLive = () => {
             </IconButton>
           </Tooltip>
           <Tooltip title="Chat">
-            <IconButton sx={{ color: '#FFFFFF' }}>
+            <IconButton sx={{ color: '#FFFFFF' }} onClick={() => setChatOpen((v) => !v)}>
               <Chat />
             </IconButton>
           </Tooltip>
         </Box>
       </Box>
 
-      {/* Vidéo principale */}
+      {/* Zone vidéo */}
       <Box
         sx={{
           position: 'relative',
@@ -219,7 +210,6 @@ const FormationLive = () => {
           bgcolor: '#0A0A0A',
         }}
       >
-        {/* Vidéo simulée */}
         <Box
           sx={{
             width: '90%',
@@ -235,11 +225,14 @@ const FormationLive = () => {
             overflow: 'hidden',
           }}
         >
-          {/* Image par défaut */}
           <Box
             component="img"
-            src={formation.image_url || 'https://images.unsplash.com/photo-1571781926291-c77df8097c1f?w=1200&q=80'}
+            src={liveImage}
             alt={formation.titre}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = DEFAULT_LIVE_IMAGE;
+            }}
             sx={{
               width: '100%',
               height: '100%',
@@ -247,8 +240,7 @@ const FormationLive = () => {
               opacity: 0.3,
             }}
           />
-          
-          {/* Contrôles admin - Message si bloqué */}
+
           {(!adminControls.micAllowed || !adminControls.cameraAllowed) && (
             <Box
               sx={{
@@ -300,7 +292,6 @@ const FormationLive = () => {
             </Box>
           )}
 
-          {/* Indicateur de statut */}
           <Box
             sx={{
               position: 'absolute',
@@ -344,7 +335,7 @@ const FormationLive = () => {
         </Box>
       </Box>
 
-      {/* Barre de contrôle inférieure */}
+      {/* Barre inférieure */}
       <Box
         sx={{
           position: 'fixed',
@@ -360,52 +351,68 @@ const FormationLive = () => {
           borderTop: '1px solid #2A2A2A',
         }}
       >
-        {/* Micro */}
+        {/* ✅ CORRECTION : disabled en prop, plus dans sx */}
         <Tooltip title={isMicOn ? 'Désactiver le micro' : 'Activer le micro'}>
-          <IconButton
-            onClick={toggleMic}
-            sx={{
-              color: isMicOn ? '#FFFFFF' : '#EF4444',
-              bgcolor: isMicOn ? 'transparent' : 'rgba(239, 68, 68, 0.2)',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
-              disabled: !adminControls.micAllowed || adminControls.isMutedByAdmin,
-            }}
-          >
-            {isMicOn ? <Mic fontSize="large" /> : <MicOff fontSize="large" />}
-          </IconButton>
+          <span>
+            <IconButton
+              onClick={toggleMic}
+              disabled={!adminControls.micAllowed || adminControls.isMutedByAdmin}
+              sx={{
+                color: isMicOn ? '#FFFFFF' : '#EF4444',
+                bgcolor: isMicOn ? 'transparent' : 'rgba(239, 68, 68, 0.2)',
+                '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
+                '&.Mui-disabled': { color: '#555', opacity: 0.5 },
+              }}
+            >
+              {isMicOn ? <Mic fontSize="large" /> : <MicOff fontSize="large" />}
+            </IconButton>
+          </span>
         </Tooltip>
 
-        {/* Caméra */}
         <Tooltip title={isCameraOn ? 'Désactiver la caméra' : 'Activer la caméra'}>
-          <IconButton
-            onClick={toggleCamera}
-            sx={{
-              color: isCameraOn ? '#FFFFFF' : '#EF4444',
-              bgcolor: isCameraOn ? 'transparent' : 'rgba(239, 68, 68, 0.2)',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
-              disabled: !adminControls.cameraAllowed || adminControls.isCameraBlockedByAdmin,
-            }}
-          >
-            {isCameraOn ? <Videocam fontSize="large" /> : <VideocamOff fontSize="large" />}
-          </IconButton>
+          <span>
+            <IconButton
+              onClick={toggleCamera}
+              disabled={
+                !adminControls.cameraAllowed || adminControls.isCameraBlockedByAdmin
+              }
+              sx={{
+                color: isCameraOn ? '#FFFFFF' : '#EF4444',
+                bgcolor: isCameraOn ? 'transparent' : 'rgba(239, 68, 68, 0.2)',
+                '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
+                '&.Mui-disabled': { color: '#555', opacity: 0.5 },
+              }}
+            >
+              {isCameraOn ? (
+                <Videocam fontSize="large" />
+              ) : (
+                <VideocamOff fontSize="large" />
+              )}
+            </IconButton>
+          </span>
         </Tooltip>
 
-        {/* Partage d'écran */}
-        <Tooltip title={isScreenSharing ? 'Arrêter le partage' : 'Partager l\'écran'}>
-          <IconButton
-            onClick={toggleScreenShare}
-            sx={{
-              color: isScreenSharing ? '#4CAF50' : '#FFFFFF',
-              bgcolor: isScreenSharing ? 'rgba(76, 175, 80, 0.2)' : 'transparent',
-              '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
-              disabled: !adminControls.canShareScreen,
-            }}
-          >
-            {isScreenSharing ? <StopScreenShare fontSize="large" /> : <ScreenShare fontSize="large" />}
-          </IconButton>
+        <Tooltip title={isScreenSharing ? 'Arrêter le partage' : "Partager l'écran"}>
+          <span>
+            <IconButton
+              onClick={toggleScreenShare}
+              disabled={!adminControls.canShareScreen}
+              sx={{
+                color: isScreenSharing ? '#4CAF50' : '#FFFFFF',
+                bgcolor: isScreenSharing ? 'rgba(76, 175, 80, 0.2)' : 'transparent',
+                '&:hover': { bgcolor: 'rgba(255,255,255,0.1)' },
+                '&.Mui-disabled': { color: '#555', opacity: 0.5 },
+              }}
+            >
+              {isScreenSharing ? (
+                <StopScreenShare fontSize="large" />
+              ) : (
+                <ScreenShare fontSize="large" />
+              )}
+            </IconButton>
+          </span>
         </Tooltip>
 
-        {/* Plein écran */}
         <Tooltip title={isFullscreen ? 'Quitter le plein écran' : 'Plein écran'}>
           <IconButton
             onClick={toggleFullscreen}
@@ -415,7 +422,6 @@ const FormationLive = () => {
           </IconButton>
         </Tooltip>
 
-        {/* Quitter */}
         <Tooltip title="Quitter la formation">
           <IconButton
             onClick={handleExit}
@@ -426,13 +432,12 @@ const FormationLive = () => {
         </Tooltip>
       </Box>
 
-      {/* Dialog de confirmation de sortie */}
       <Dialog open={exitDialogOpen} onClose={() => setExitDialogOpen(false)}>
         <DialogTitle sx={{ fontWeight: 700 }}>Quitter la formation</DialogTitle>
         <DialogContent>
           <Typography>
-            Êtes-vous sûr de vouloir quitter la formation ?
-            Vous pourrez y revenir avec votre code d'accès.
+            Êtes-vous sûr de vouloir quitter la formation ? Vous pourrez y revenir avec
+            votre code d'accès.
           </Typography>
         </DialogContent>
         <DialogActions>

@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     host: true, // écoute sur toutes les interfaces (0.0.0.0) pour accepter le tunnel
-    port: 3000,
+    port: 3001,
     strictPort: true, // évite qu'un autre port soit choisi silencieusement
     allowedHosts: ['.devtunnels.ms'], // autorise l'en-tête Host du domaine Dev Tunnels
     hmr: {

@@ -15,8 +15,11 @@ import {
   useTheme,
   useMediaQuery,
 } from '@mui/material';
-import { ArrowForward, PlayArrow, LiveTv, Lock, CheckCircle } from '@mui/icons-material';
+import { ArrowForward, PlayArrow, LiveTv } from '@mui/icons-material';
 import { formationService } from '../services/formationService';
+import { getMediaUrl } from '../utils/media';
+
+const FALLBACK_EMOJI = '🎓';
 
 const EleganceTimesOnline = () => {
   const theme = useTheme();
@@ -96,9 +99,7 @@ const EleganceTimesOnline = () => {
             whiteSpace: 'nowrap',
             WebkitOverflowScrolling: 'touch',
             pb: 2,
-            '&::-webkit-scrollbar': {
-              height: '6px',
-            },
+            '&::-webkit-scrollbar': { height: '6px' },
             '&::-webkit-scrollbar-track': {
               backgroundColor: '#F5F5F5',
               borderRadius: '10px',
@@ -121,250 +122,320 @@ const EleganceTimesOnline = () => {
               mx: 'auto',
             }}
           >
-            {formations.map((formation) => (
-              <Card
-                key={formation.id}
-                sx={{
-                  minWidth: { xs: '280px', sm: '320px', md: '350px' },
-                  maxWidth: { xs: '280px', sm: '320px', md: '350px' },
-                  borderRadius: '16px',
-                  overflow: 'hidden',
-                  transition: 'transform 0.3s ease, box-shadow 0.3s ease',
-                  '&:hover': {
-                    transform: 'translateY(-6px)',
-                    boxShadow: '0 16px 40px rgba(0, 0, 0, 0.08)',
-                  },
-                  display: 'flex',
-                  flexDirection: 'column',
-                  height: { xs: '420px', md: '460px' },
-                  flexShrink: 0,
-                  position: 'relative',
-                }}
-              >
-                {/* ===== STATUT BADGE ===== */}
-                <Box
-                  sx={{
-                    position: 'absolute',
-                    top: 12,
-                    right: 12,
-                    zIndex: 2,
-                    display: 'flex',
-                    gap: 1,
-                  }}
-                >
-                  {formation.est_live && (
-                    <Chip
-                      icon={<LiveTv sx={{ fontSize: 16, color: '#FF1744' }} />}
-                      label="🔴 LIVE"
-                      sx={{
-                        backgroundColor: '#FF1744',
-                        color: '#FFFFFF',
-                        fontWeight: 700,
-                        fontSize: '0.65rem',
-                        height: 24,
-                        animation: 'pulse 1.5s infinite',
-                        '@keyframes pulse': {
-                          '0%': { opacity: 1 },
-                          '50%': { opacity: 0.5 },
-                          '100%': { opacity: 1 },
-                        },
-                      }}
-                    />
-                  )}
-                  {formation.est_replay && (
-                    <Chip
-                      label="📺 REPLAY"
-                      sx={{
-                        backgroundColor: '#2C2C2C',
-                        color: '#FFFFFF',
-                        fontWeight: 700,
-                        fontSize: '0.65rem',
-                        height: 24,
-                      }}
-                    />
-                  )}
-                  {!formation.est_live && !formation.est_replay && formation.statut === 'PROGRAMME' && (
-                    <Chip
-                      label="📅 PROGRAMMÉ"
-                      sx={{
-                        backgroundColor: '#F5F5F5',
-                        color: '#666666',
-                        fontWeight: 600,
-                        fontSize: '0.65rem',
-                        height: 24,
-                      }}
-                    />
-                  )}
-                </Box>
+            {formations.map((formation) => {
+              // ✅ CORRECTION : lire image_url (et fallback sur image si besoin)
+              const coverUrl = getMediaUrl(formation.image_url || formation.image);
 
-                {/* ===== IMAGE ===== */}
-                <Box
+              return (
+                <Card
+                  key={formation.id}
                   sx={{
-                    height: { xs: 160, md: 180 },
-                    backgroundColor: '#E8E8E8',
-                    position: 'relative',
+                    minWidth: { xs: '280px', sm: '320px', md: '350px' },
+                    maxWidth: { xs: '280px', sm: '320px', md: '350px' },
+                    borderRadius: '16px',
                     overflow: 'hidden',
-                  }}
-                >
-                  {formation.image ? (
-                    <CardMedia
-                      component="img"
-                      image={`${import.meta.env.VITE_MEDIA_URL}${formation.image}`}
-                      alt={formation.titre}
-                      sx={{ height: '100%', width: '100%', objectFit: 'cover' }}
-                    />
-                  ) : (
-                    <Box
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        height: '100%',
-                        backgroundColor: '#E8E8E8',
-                      }}
-                    >
-                      <Typography variant="h1" sx={{ opacity: 0.3, fontSize: '4rem' }}>
-                        🎓
-                      </Typography>
-                    </Box>
-                  )}
-                  
-                  {/* Overlay si live */}
-                  {formation.est_live && (
-                    <Box
-                      sx={{
-                        position: 'absolute',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(255, 23, 68, 0.1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Chip
-                        icon={<PlayArrow sx={{ color: '#FFFFFF' }} />}
-                        label="EN DIRECT"
-                        sx={{
-                          backgroundColor: 'rgba(255, 23, 68, 0.9)',
-                          color: '#FFFFFF',
-                          fontWeight: 700,
-                          fontSize: '1rem',
-                          px: 3,
-                          py: 2,
-                          borderRadius: '50px',
-                        }}
-                      />
-                    </Box>
-                  )}
-                </Box>
-
-                {/* ===== CONTENU ===== */}
-                <CardContent
-                  sx={{
-                    flexGrow: 1,
-                    p: { xs: 2, md: 2.5 },
+                    transition: 'transform 0.3s ease, box-shadow 0.3s ease',
+                    '&:hover': {
+                      transform: 'translateY(-6px)',
+                      boxShadow: '0 16px 40px rgba(0, 0, 0, 0.08)',
+                    },
                     display: 'flex',
                     flexDirection: 'column',
-                    overflow: 'hidden',
+                    height: { xs: '420px', md: '460px' },
+                    flexShrink: 0,
+                    position: 'relative',
                   }}
                 >
-                  <Typography
-                    variant="h6"
+                  {/* ===== STATUT BADGE ===== */}
+                  <Box
                     sx={{
-                      fontWeight: 700,
-                      color: '#2C2C2C',
-                      fontSize: { xs: '0.95rem', md: '1.1rem' },
-                      fontFamily: '"Playfair Display", serif',
-                      lineHeight: 1.2,
-                      mb: 0.5,
-                      minHeight: { xs: '44px', md: '52px' },
+                      position: 'absolute',
+                      top: 12,
+                      right: 12,
+                      zIndex: 2,
+                      display: 'flex',
+                      gap: 1,
                     }}
                   >
-                    {formation.titre}
-                  </Typography>
+                    {formation.est_live && (
+                      <Chip
+                        icon={<LiveTv sx={{ fontSize: 16, color: '#FF1744' }} />}
+                        label="🔴 LIVE"
+                        sx={{
+                          backgroundColor: '#FF1744',
+                          color: '#FFFFFF',
+                          fontWeight: 700,
+                          fontSize: '0.65rem',
+                          height: 24,
+                          animation: 'pulse 1.5s infinite',
+                          '@keyframes pulse': {
+                            '0%': { opacity: 1 },
+                            '50%': { opacity: 0.5 },
+                            '100%': { opacity: 1 },
+                          },
+                        }}
+                      />
+                    )}
+                    {formation.est_replay && (
+                      <Chip
+                        label="📺 REPLAY"
+                        sx={{
+                          backgroundColor: '#2C2C2C',
+                          color: '#FFFFFF',
+                          fontWeight: 700,
+                          fontSize: '0.65rem',
+                          height: 24,
+                        }}
+                      />
+                    )}
+                    {!formation.est_live &&
+                      !formation.est_replay &&
+                      formation.statut === 'PROGRAMME' && (
+                        <Chip
+                          label="📅 PROGRAMMÉ"
+                          sx={{
+                            backgroundColor: '#F5F5F5',
+                            color: '#666666',
+                            fontWeight: 600,
+                            fontSize: '0.65rem',
+                            height: 24,
+                          }}
+                        />
+                      )}
+                  </Box>
 
-                  <Typography
-                    variant="body2"
+                  {/* ===== IMAGE ===== */}
+                  <Box
                     sx={{
-                      color: '#666666',
-                      fontSize: { xs: '0.7rem', md: '0.8rem' },
-                      lineHeight: 1.4,
-                      mb: 1.5,
-                      minHeight: { xs: '36px', md: '44px' },
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
+                      height: { xs: 160, md: 180 },
+                      backgroundColor: '#E8E8E8',
+                      position: 'relative',
                       overflow: 'hidden',
                     }}
                   >
-                    {formation.description}
-                  </Typography>
-
-                  {/* ===== INFOS ===== */}
-                  <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mb: 1.5 }}>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography variant="caption" sx={{ color: '#999999' }}>Prix</Typography>
-                      <Typography variant="body2" sx={{ color: '#2C2C2C', fontWeight: 700 }}>
-                        {formation.prix_formate}
-                      </Typography>
-                    </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                      <Typography variant="caption" sx={{ color: '#999999' }}>Durée</Typography>
-                      <Typography variant="body2" sx={{ color: '#666666' }}>
-                        {formation.duree}
-                      </Typography>
-                    </Box>
-                    {formation.date_live && (
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <Typography variant="caption" sx={{ color: '#999999' }}>Date</Typography>
-                        <Typography variant="body2" sx={{ color: '#666666' }}>
-                          {new Date(formation.date_live).toLocaleDateString('fr-FR', {
-                            day: 'numeric',
-                            month: 'long',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          })}
+                    {coverUrl ? (
+                      <CardMedia
+                        component="img"
+                        // ✅ getMediaUrl gère l'URL absolue + fallback
+                        image={coverUrl}
+                        alt={formation.titre}
+                        loading="lazy"
+                        onError={(e) => {
+                          // ✅ Si l'image échoue (404), on cache l'img et on laisse
+                          // le fallback emoji s'afficher via état visuel
+                          e.currentTarget.style.display = 'none';
+                          e.currentTarget.parentElement?.setAttribute(
+                            'data-img-failed',
+                            'true'
+                          );
+                        }}
+                        sx={{
+                          height: '100%',
+                          width: '100%',
+                          objectFit: 'cover',
+                        }}
+                      />
+                    ) : (
+                      <Box
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          height: '100%',
+                          backgroundColor: '#E8E8E8',
+                        }}
+                      >
+                        <Typography
+                          variant="h1"
+                          sx={{ opacity: 0.3, fontSize: '4rem' }}
+                        >
+                          {FALLBACK_EMOJI}
                         </Typography>
+                      </Box>
+                    )}
+
+                    {/* Overlay si live */}
+                    {formation.est_live && (
+                      <Box
+                        sx={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          backgroundColor: 'rgba(255, 23, 68, 0.1)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Chip
+                          icon={<PlayArrow sx={{ color: '#FFFFFF' }} />}
+                          label="EN DIRECT"
+                          sx={{
+                            backgroundColor: 'rgba(255, 23, 68, 0.9)',
+                            color: '#FFFFFF',
+                            fontWeight: 700,
+                            fontSize: '1rem',
+                            px: 3,
+                            py: 2,
+                            borderRadius: '50px',
+                          }}
+                        />
                       </Box>
                     )}
                   </Box>
 
-                  {/* ===== BOUTONS ===== */}
-                  <Box sx={{ display: 'flex', gap: 1, mt: 'auto' }}>
-                    <Button
-                      component={Link}
-                      to={`/formations/${formation.id}`}
-                      variant="contained"
-                      fullWidth
+                  {/* ===== CONTENU ===== */}
+                  <CardContent
+                    sx={{
+                      flexGrow: 1,
+                      p: { xs: 2, md: 2.5 },
+                      display: 'flex',
+                      flexDirection: 'column',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <Typography
+                      variant="h6"
                       sx={{
-                        backgroundColor: formation.est_live ? '#FF1744' : '#2C2C2C',
-                        color: '#FFFFFF',
-                        borderRadius: '50px',
-                        py: 0.8,
-                        textTransform: 'none',
-                        fontSize: { xs: '0.65rem', md: '0.75rem' },
-                        '&:hover': {
-                          backgroundColor: formation.est_live ? '#D50000' : '#A0A0A0',
-                        },
+                        fontWeight: 700,
+                        color: '#2C2C2C',
+                        fontSize: { xs: '0.95rem', md: '1.1rem' },
+                        fontFamily: '"Playfair Display", serif',
+                        lineHeight: 1.2,
+                        mb: 0.5,
+                        minHeight: { xs: '44px', md: '52px' },
                       }}
-                      endIcon={formation.est_live ? <PlayArrow /> : <ArrowForward />}
                     >
-                      {formation.est_live ? 'REJOINDRE' : 'DÉTAILS'}
-                    </Button>
-                  </Box>
-                </CardContent>
-              </Card>
-            ))}
+                      {formation.titre}
+                    </Typography>
+
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: '#666666',
+                        fontSize: { xs: '0.7rem', md: '0.8rem' },
+                        lineHeight: 1.4,
+                        mb: 1.5,
+                        minHeight: { xs: '36px', md: '44px' },
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {formation.description}
+                    </Typography>
+
+                    {/* ===== INFOS ===== */}
+                    <Box
+                      sx={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 0.5,
+                        mb: 1.5,
+                      }}
+                    >
+                      <Box
+                        sx={{ display: 'flex', justifyContent: 'space-between' }}
+                      >
+                        <Typography variant="caption" sx={{ color: '#999999' }}>
+                          Prix
+                        </Typography>
+                        <Typography
+                          variant="body2"
+                          sx={{ color: '#2C2C2C', fontWeight: 700 }}
+                        >
+                          {formation.prix_formate}
+                        </Typography>
+                      </Box>
+                      <Box
+                        sx={{ display: 'flex', justifyContent: 'space-between' }}
+                      >
+                        <Typography variant="caption" sx={{ color: '#999999' }}>
+                          Durée
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: '#666666' }}>
+                          {formation.duree}
+                        </Typography>
+                      </Box>
+                      {formation.date_live && (
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <Typography variant="caption" sx={{ color: '#999999' }}>
+                            Date
+                          </Typography>
+                          <Typography variant="body2" sx={{ color: '#666666' }}>
+                            {new Date(formation.date_live).toLocaleDateString(
+                              'fr-FR',
+                              {
+                                day: 'numeric',
+                                month: 'long',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                              }
+                            )}
+                          </Typography>
+                        </Box>
+                      )}
+                    </Box>
+
+                    {/* ===== BOUTONS ===== */}
+                    <Box sx={{ display: 'flex', gap: 1, mt: 'auto' }}>
+                      <Button
+                        component={Link}
+                        to={`/formations/${formation.id}`}
+                        variant="contained"
+                        fullWidth
+                        sx={{
+                          backgroundColor: formation.est_live
+                            ? '#FF1744'
+                            : '#2C2C2C',
+                          color: '#FFFFFF',
+                          borderRadius: '50px',
+                          py: 0.8,
+                          textTransform: 'none',
+                          fontSize: { xs: '0.65rem', md: '0.75rem' },
+                          '&:hover': {
+                            backgroundColor: formation.est_live
+                              ? '#D50000'
+                              : '#A0A0A0',
+                          },
+                        }}
+                        endIcon={
+                          formation.est_live ? (
+                            <PlayArrow />
+                          ) : (
+                            <ArrowForward />
+                          )
+                        }
+                      >
+                        {formation.est_live ? 'REJOINDRE' : 'DÉTAILS'}
+                      </Button>
+                    </Box>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </Box>
         </Box>
 
         {/* ===== AFFICHAGE DU NOMBRE DE FORMATIONS ===== */}
         {formations.length === 0 && (
-          <Box sx={{ textAlign: 'center', py: 6, backgroundColor: '#F8F8F8', borderRadius: '16px' }}>
+          <Box
+            sx={{
+              textAlign: 'center',
+              py: 6,
+              backgroundColor: '#F8F8F8',
+              borderRadius: '16px',
+            }}
+          >
             <Typography variant="h5" sx={{ color: '#666666' }}>
               Aucune formation disponible
             </Typography>
