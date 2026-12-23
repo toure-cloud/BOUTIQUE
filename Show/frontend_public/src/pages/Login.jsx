@@ -13,12 +13,7 @@ import {
   IconButton,
   Box,
 } from '@mui/material';
-import {
-  Visibility,
-  VisibilityOff,
-  Email,
-  Lock,
-} from '@mui/icons-material';
+import { Visibility, VisibilityOff, Email, Lock } from '@mui/icons-material';
 import { authService } from '../services/authService';
 import { logger } from '../lib/logger';
 
@@ -29,7 +24,6 @@ const Login = () => {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
-  // ✅ Si le client est déjà connecté, rediriger
   useEffect(() => {
     const token = localStorage.getItem('client_api_token');
     const clientData = localStorage.getItem('client_data');
@@ -46,32 +40,46 @@ const Login = () => {
     try {
       const response = await authService.clientLogin(formData.email, formData.password);
 
-      // ✅ Vérification stricte de la réponse
-      if (!response.success) {
+      // ✅ Tolère plusieurs structures de réponse
+      const token =
+        response.api_token ||
+        response.access ||
+        response.token ||
+        response.access_token ||
+        null;
+      const client =
+        response.client ||
+        (response.id ? {
+          id: response.id,
+          email: response.email,
+          nom: response.nom,
+          prenom: response.prenom,
+          telephone: response.telephone,
+        } : null);
+
+      if (response.success === false) {
         setError(response.error || 'Identifiants incorrects');
         return;
       }
 
-      if (!response.api_token) {
-        setError('Le serveur n\'a pas renvoyé de token. Contactez le support.');
-        logger.warn('Réponse login client sans api_token');
+      if (!token) {
+        setError("Le serveur n'a pas renvoyé de token. Contactez le support.");
+        logger.warn('Réponse login client sans api_token', response);
         return;
       }
 
-      if (!response.client || !response.client.id) {
+      if (!client || !client.id) {
         setError('Données client manquantes dans la réponse.');
-        logger.warn('Réponse login client sans client.id');
+        logger.warn('Réponse login client sans client.id', response);
         return;
       }
 
-      // ✅ Stockage COMPLET du client
-      localStorage.setItem('client_api_token', response.api_token);
-      localStorage.setItem('client_id', String(response.client.id));
-      localStorage.setItem('client_data', JSON.stringify(response.client));
+      localStorage.setItem('client_api_token', token);
+      localStorage.setItem('client_id', String(client.id));
+      localStorage.setItem('client_data', JSON.stringify(client));
 
-      logger.log('Login client réussi.');
+      logger.log('Login client réussi.', client.email);
 
-      // Redirection
       navigate('/boutique');
     } catch (err) {
       logger.warn('Erreur login client, status:', err.response?.status);

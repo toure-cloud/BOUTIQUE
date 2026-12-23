@@ -3,8 +3,7 @@ import React, { useState, useEffect } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import {
   Container, Typography, Box, Grid, Button, Chip, Paper, TextField,
-  Alert, Snackbar, CircularProgress, Dialog, DialogTitle, DialogContent,
-  DialogActions, InputAdornment, Avatar,
+  Alert, Snackbar, CircularProgress, InputAdornment, Avatar,
 } from "@mui/material";
 import {
   ArrowBack, CheckCircle, Payment, Person, Email, Phone, CalendarToday,
@@ -13,9 +12,8 @@ import {
 } from "@mui/icons-material";
 import { formationService } from "../services/formationService";
 import { paiementService } from "../services/paiementService";
-import QRCodePaiement from "../components/QRCodePaiement";
-import PaiementCarte from "../components/PaiementCarte";
 import { getMediaUrl } from "../utils/media";
+import Seo from "../components/Seo";
 import heroImage from "../assets/images/tibetia.jpeg";
 
 const COACH_IMAGE =
@@ -63,7 +61,6 @@ const FormationDetail = () => {
   const [paiementEffectue, setPaiementEffectue] = useState(false);
 
   const [moyenPaiementSelected, setMoyenPaiementSelected] = useState("");
-  const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [processingPaiement, setProcessingPaiement] = useState(false);
 
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -76,7 +73,6 @@ const FormationDetail = () => {
       setLoading(true);
       setError(null);
 
-      // 1. Formation (bloquant)
       try {
         const formationData = await formationService.getFormationById(parseInt(id));
         console.log("📘 Formation détail reçue:", formationData);
@@ -88,7 +84,6 @@ const FormationDetail = () => {
         return;
       }
 
-      // 2. Moyens de paiement (NON bloquant)
       try {
         const moyensList = await paiementService.getMoyensPaiement();
         console.log("💰 Moyens de paiement reçus:", moyensList);
@@ -126,6 +121,7 @@ const FormationDetail = () => {
     return Object.keys(errors).length === 0;
   };
 
+  // ─── INSCRIPTION ───────────────────────────────────────
   const handleInscription = async () => {
     if (!validateForm()) return;
     setLoadingInscription(true);
@@ -170,49 +166,48 @@ const FormationDetail = () => {
     }
   };
 
-  const handleConfirmerPaiement = async () => {
-    setConfirmDialogOpen(false);
-    setProcessingPaiement(true);
+  // ─── PAIEMENT CINETPAY ────────────────────────────────
+  const handlePayer = async () => {
+    if (!moyenPaiementSelected) {
+      setSnackbarMessage("Veuillez sélectionner un moyen de paiement");
+      setSnackbarSeverity("warning");
+      setSnackbarOpen(true);
+      return;
+    }
 
     try {
-      const transactionData = {
-        inscriptionId: inscriptionId,
-        moyenPaiement: parseInt(moyenPaiementSelected),
-        email: formData.email,
-        nom: formData.nom,
-        prenom: formData.prenom,
-        telephone: formData.telephone,
-        notes: formData.notes || "",
-      };
+      setProcessingPaiement(true);
 
-      const response = await formationService.creerTransaction(transactionData);
-      console.log("💳 Réponse transaction:", response);
+      const data = await paiementService.initierPaiement({
+        montant: Number(formation.prix),
+        description: `Formation : ${formation.titre}`,
+        objet_type: "FORMATION",
+        objet_id: formation.id,
+        moyen_paiement: parseInt(moyenPaiementSelected),
+        client: {
+          nom: formData.nom,
+          prenom: formData.prenom,
+          email: formData.email,
+          telephone: formData.telephone,
+        },
+      });
 
-      // Le backend génère le code d'accès, on ne le fait PAS côté front
-      setPaiementEffectue(true);
-      setActiveStep(2);
-      setSnackbarMessage(
-        "Paiement enregistré ! Votre inscription est en attente de validation."
-      );
-      setSnackbarSeverity("success");
-      setSnackbarOpen(true);
+      if (data?.payment_url) {
+        // ✅ Redirection vers la page CinetPay
+        window.location.href = data.payment_url;
+      } else {
+        throw new Error("URL de paiement indisponible.");
+      }
     } catch (err) {
-      console.error("❌ Erreur paiement:", err.response?.data || err);
-      setSnackbarMessage(err.response?.data?.error || "Erreur lors du paiement");
+      console.error("Erreur initiation paiement:", err);
+      setSnackbarMessage(
+        err.response?.data?.error || "Erreur lors de l'initialisation du paiement"
+      );
       setSnackbarSeverity("error");
       setSnackbarOpen(true);
     } finally {
       setProcessingPaiement(false);
     }
-  };
-
-  const handlePaiementConfirme = (data) => {
-    console.log("✅ Paiement confirmé:", data);
-    setPaiementEffectue(true);
-    setActiveStep(2);
-    setSnackbarMessage("Paiement effectué ! En attente de validation admin.");
-    setSnackbarSeverity("success");
-    setSnackbarOpen(true);
   };
 
   const getStatutChip = (f) => {
@@ -250,11 +245,6 @@ const FormationDetail = () => {
     );
   };
 
-  const isCarteBancaire = () => {
-    const moyen = moyensPaiement.find((m) => m.id === parseInt(moyenPaiementSelected));
-    return moyen?.type === "CARTE_BANCAIRE";
-  };
-
   if (loading) {
     return (
       <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "70vh", bgcolor: "#F8FAFC" }}>
@@ -278,415 +268,436 @@ const FormationDetail = () => {
     );
   }
 
-  // ✅ CORRECTION : construire l'URL de l'image depuis image_url
+  // ✅ Image de couverture via getMediaUrl(image_url)
   const coverImage = getMediaUrl(formation.image_url) || heroImage;
 
-  return (
-    <Box sx={{ bgcolor: "#F8FAFC", minHeight: "100vh" }}>
-      {/* ─── HEADER ─────────────────────────────────────────── */}
-      <Box sx={{ position: "relative", height: { xs: 260, md: 340 }, display: "flex", alignItems: "flex-end", overflow: "hidden" }}>
-        <Box
-          component="img"
-          src={coverImage}
-          alt={formation.titre}
-          onError={(e) => {
-            e.currentTarget.onerror = null;
-            e.currentTarget.src = heroImage;
-          }}
-          sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
-        />
-        <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,0.85) 0%, rgba(15,23,42,0.4) 50%, rgba(15,23,42,0.2) 100%)" }} />
+  const seoDescription =
+    (formation.description_detail || formation.description || "").slice(0, 160) ||
+    `Formation ${formation.titre} — Madame Tibetia`;
 
-        <Box sx={{ position: "absolute", top: { xs: 16, md: 28 }, right: { xs: 16, md: 40 }, zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", gap: 0.8 }}>
-          <Avatar
-            src={COACH_IMAGE}
-            sx={{ width: { xs: 64, md: 88 }, height: { xs: 64, md: 88 }, border: "3px solid rgba(255,255,255,0.9)", boxShadow: "0 4px 20px rgba(0,0,0,0.25)" }}
+  return (
+    <>
+      <Seo
+        title={formation.titre}
+        description={seoDescription}
+        image={getMediaUrl(formation.image_url)}
+        path={`/formations/${formation.id}`}
+        type="article"
+        jsonLd={{
+          "@context": "https://schema.org",
+          "@type": "Course",
+          name: formation.titre,
+          description: formation.description_detail || formation.description || "",
+          provider: {
+            "@type": "Organization",
+            name: "Madame Tibetia",
+            sameAs:
+              import.meta.env.VITE_SITE_URL ||
+              "https://www.madametibetia.com",
+          },
+          offers: {
+            "@type": "Offer",
+            price: Number(formation.prix || 0),
+            priceCurrency: "XOF",
+            availability: "https://schema.org/InStock",
+          },
+        }}
+      />
+
+      <Box sx={{ bgcolor: "#F8FAFC", minHeight: "100vh" }}>
+        {/* ─── HEADER ─────────────────────────────────────────── */}
+        <Box sx={{ position: "relative", height: { xs: 260, md: 340 }, display: "flex", alignItems: "flex-end", overflow: "hidden" }}>
+          <Box
+            component="img"
+            src={coverImage}
+            alt={formation.titre}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = heroImage;
+            }}
+            sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }}
           />
-          <Chip
-            icon={<Star sx={{ fontSize: 14 }} />}
-            label="Expert"
-            size="small"
-            sx={{ bgcolor: "rgba(255,255,255,0.95)", color: "#0F172A", fontWeight: 600, fontSize: "0.7rem", height: 24 }}
-          />
+          <Box sx={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,0.85) 0%, rgba(15,23,42,0.4) 50%, rgba(15,23,42,0.2) 100%)" }} />
+
+          <Box sx={{ position: "absolute", top: { xs: 16, md: 28 }, right: { xs: 16, md: 40 }, zIndex: 2, display: "flex", flexDirection: "column", alignItems: "center", gap: 0.8 }}>
+            <Avatar
+              src={COACH_IMAGE}
+              sx={{ width: { xs: 64, md: 88 }, height: { xs: 64, md: 88 }, border: "3px solid rgba(255,255,255,0.9)", boxShadow: "0 4px 20px rgba(0,0,0,0.25)" }}
+            />
+            <Chip
+              icon={<Star sx={{ fontSize: 14 }} />}
+              label="Expert"
+              size="small"
+              sx={{ bgcolor: "rgba(255,255,255,0.95)", color: "#0F172A", fontWeight: 600, fontSize: "0.7rem", height: 24 }}
+            />
+          </Box>
+
+          <Container maxWidth="lg" sx={{ position: "relative", zIndex: 1, pb: { xs: 3.5, md: 4.5 } }}>
+            <Typography sx={{ color: "rgba(255,255,255,0.7)", letterSpacing: 2.5, fontWeight: 500, fontSize: "0.75rem", mb: 1.5, textTransform: "uppercase" }}>
+              Formation
+            </Typography>
+            <Typography
+              component="h1"
+              sx={{ fontWeight: 500, color: "#fff", fontFamily: '"Playfair Display", serif', fontSize: { xs: "1.7rem", sm: "2.2rem", md: "2.7rem" }, lineHeight: 1.2, mb: 2, maxWidth: 680 }}
+            >
+              {formation.titre}
+            </Typography>
+            {getStatutChip(formation)}
+          </Container>
         </Box>
 
-        <Container maxWidth="lg" sx={{ position: "relative", zIndex: 1, pb: { xs: 3.5, md: 4.5 } }}>
-          <Typography sx={{ color: "rgba(255,255,255,0.7)", letterSpacing: 2.5, fontWeight: 500, fontSize: "0.75rem", mb: 1.5, textTransform: "uppercase" }}>
-            Formation
-          </Typography>
-          <Typography sx={{ fontWeight: 500, color: "#fff", fontFamily: '"Playfair Display", serif', fontSize: { xs: "1.7rem", sm: "2.2rem", md: "2.7rem" }, lineHeight: 1.2, mb: 2, maxWidth: 680 }}>
-            {formation.titre}
-          </Typography>
-          {getStatutChip(formation)}
-        </Container>
-      </Box>
+        {/* ─── CONTENU ─────────────────────────────────────────── */}
+        <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
+          <Button
+            component={Link}
+            to="/elegance-times"
+            startIcon={<ArrowBack sx={{ fontSize: 18 }} />}
+            sx={{ mb: 4, color: "#64748B", textTransform: "none", fontWeight: 500, px: 0, "&:hover": { color: "#0F172A", bgcolor: "transparent" } }}
+          >
+            Retour
+          </Button>
 
-      {/* ─── CONTENU ─────────────────────────────────────────── */}
-      <Container maxWidth="lg" sx={{ py: { xs: 4, md: 6 } }}>
-        <Button
-          component={Link}
-          to="/elegance-times"
-          startIcon={<ArrowBack sx={{ fontSize: 18 }} />}
-          sx={{ mb: 4, color: "#64748B", textTransform: "none", fontWeight: 500, px: 0, "&:hover": { color: "#0F172A", bgcolor: "transparent" } }}
-        >
-          Retour
-        </Button>
+          <Grid container spacing={4}>
+            {/* ─── COLONNE GAUCHE ──────────────────────────── */}
+            <Grid size={{ xs: 12, md: 7 }}>
+              <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, border: "1px solid #E2E8F0", bgcolor: "#fff", mb: 3 }}>
+                <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 2, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
+                  <MenuBook sx={{ color: "#0F172A", fontSize: 22 }} />
+                  Description
+                </Typography>
+                <Typography sx={{ color: "#475569", lineHeight: 1.8, fontSize: "1rem" }}>
+                  {formation.description_detail || formation.description || "Aucune description disponible."}
+                </Typography>
+              </Paper>
 
-        <Grid container spacing={4}>
-          {/* ─── COLONNE GAUCHE ──────────────────────────── */}
-          <Grid size={{ xs: 12, md: 7 }}>
-            <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, border: "1px solid #E2E8F0", bgcolor: "#fff", mb: 3 }}>
-              <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 2, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
-                <MenuBook sx={{ color: "#0F172A", fontSize: 22 }} />
-                Description
-              </Typography>
-              <Typography sx={{ color: "#475569", lineHeight: 1.8, fontSize: "1rem" }}>
-                {formation.description_detail || formation.description || "Aucune description disponible."}
-              </Typography>
-            </Paper>
+              <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, border: "1px solid #E2E8F0", bgcolor: "#fff" }}>
+                <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 3, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
+                  <Timer sx={{ color: "#0F172A", fontSize: 22 }} />
+                  Informations pratiques
+                </Typography>
 
-            <Paper elevation={0} sx={{ p: { xs: 3, md: 4 }, borderRadius: 3, border: "1px solid #E2E8F0", bgcolor: "#fff" }}>
-              <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 3, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
-                <Timer sx={{ color: "#0F172A", fontSize: 22 }} />
-                Informations pratiques
-              </Typography>
+                <Grid container spacing={2}>
+                  {[
+                    { icon: <AttachMoney sx={{ fontSize: 22 }} />, label: "Prix", value: formation.prix_formate || formatPrix(formation.prix) },
+                    { icon: <AccessTime sx={{ fontSize: 22 }} />, label: "Durée", value: formatDuree(formation.duree) },
+                    {
+                      icon: <CalendarToday sx={{ fontSize: 22 }} />,
+                      label: "Date",
+                      value: formation.date_live
+                        ? new Date(formation.date_live).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
+                        : "Date non définie",
+                    },
+                    {
+                      icon: <AccessTime sx={{ fontSize: 22 }} />,
+                      label: "Horaire",
+                      value: formation.date_live
+                        ? new Date(formation.date_live).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+                        : "Horaire non défini",
+                    },
+                  ].map((item, idx) => (
+                    <Grid size={{ xs: 6, sm: 3 }} key={idx}>
+                      <Box sx={{ textAlign: "center", p: 2, borderRadius: 2.5, bgcolor: "#F8FAFC", border: "1px solid #E2E8F0", height: "100%" }}>
+                        <Box sx={{ color: "#0F172A", mb: 1 }}>{item.icon}</Box>
+                        <Typography sx={{ color: "#94A3B8", fontSize: "0.72rem", fontWeight: 500, mb: 0.4 }}>
+                          {item.label}
+                        </Typography>
+                        <Typography sx={{ fontWeight: 600, color: "#0F172A", fontSize: { xs: "0.8rem", md: "0.9rem" }, lineHeight: 1.3 }}>
+                          {item.value}
+                        </Typography>
+                      </Box>
+                    </Grid>
+                  ))}
+                </Grid>
+              </Paper>
+            </Grid>
 
-              <Grid container spacing={2}>
-                {[
-                  { icon: <AttachMoney sx={{ fontSize: 22 }} />, label: "Prix", value: formation.prix_formate || formatPrix(formation.prix) },
-                  { icon: <AccessTime sx={{ fontSize: 22 }} />, label: "Durée", value: formatDuree(formation.duree) },
-                  {
-                    icon: <CalendarToday sx={{ fontSize: 22 }} />,
-                    label: "Date",
-                    value: formation.date_live
-                      ? new Date(formation.date_live).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
-                      : "Date non définie",
-                  },
-                  {
-                    icon: <AccessTime sx={{ fontSize: 22 }} />,
-                    label: "Horaire",
-                    value: formation.date_live
-                      ? new Date(formation.date_live).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
-                      : "Horaire non défini",
-                  },
-                ].map((item, idx) => (
-                  <Grid size={{ xs: 6, sm: 3 }} key={idx}>
-                    <Box sx={{ textAlign: "center", p: 2, borderRadius: 2.5, bgcolor: "#F8FAFC", border: "1px solid #E2E8F0", height: "100%" }}>
-                      <Box sx={{ color: "#0F172A", mb: 1 }}>{item.icon}</Box>
-                      <Typography sx={{ color: "#94A3B8", fontSize: "0.72rem", fontWeight: 500, mb: 0.4 }}>
-                        {item.label}
-                      </Typography>
-                      <Typography sx={{ fontWeight: 600, color: "#0F172A", fontSize: { xs: "0.8rem", md: "0.9rem" }, lineHeight: 1.3 }}>
-                        {item.value}
-                      </Typography>
-                    </Box>
-                  </Grid>
-                ))}
-              </Grid>
-            </Paper>
-          </Grid>
+            {/* ─── COLONNE DROITE ──────────────────────────── */}
+            <Grid size={{ xs: 12, md: 5 }}>
+              <Paper
+                elevation={0}
+                sx={{
+                  p: { xs: 3, md: 3.5 },
+                  borderRadius: 3,
+                  border: "1px solid #E2E8F0",
+                  bgcolor: "#fff",
+                  position: { md: "sticky" },
+                  top: 24,
+                  boxShadow: "0 8px 30px rgba(15,23,42,0.04)",
+                }}
+              >
+                <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 2.5, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
+                  {paiementEffectue ? <CheckCircle sx={{ color: "#059669" }} /> : <School sx={{ color: "#0F172A" }} />}
+                  {paiementEffectue ? "Inscription enregistrée" : "Inscription"}
+                </Typography>
 
-          {/* ─── COLONNE DROITE ──────────────────────────── */}
-          <Grid size={{ xs: 12, md: 5 }}>
-            <Paper
-              elevation={0}
-              sx={{
-                p: { xs: 3, md: 3.5 },
-                borderRadius: 3,
-                border: "1px solid #E2E8F0",
-                bgcolor: "#fff",
-                position: { md: "sticky" },
-                top: 24,
-                boxShadow: "0 8px 30px rgba(15,23,42,0.04)",
-              }}
-            >
-              <Typography sx={{ fontWeight: 600, color: "#0F172A", mb: 2.5, display: "flex", alignItems: "center", gap: 1.2, fontSize: "1.15rem" }}>
-                {paiementEffectue ? <CheckCircle sx={{ color: "#059669" }} /> : <School sx={{ color: "#0F172A" }} />}
-                {paiementEffectue ? "Inscription enregistrée" : "Inscription"}
-              </Typography>
+                {!paiementEffectue ? (
+                  <>
+                    {/* ÉTAPE 0 : formulaire d'inscription */}
+                    {activeStep === 0 && (
+                      <Box>
+                        <Typography sx={{ color: "#64748B", mb: 2.5, fontSize: "0.9rem" }}>
+                          Remplissez le formulaire pour vous inscrire.
+                        </Typography>
 
-              {!paiementEffectue ? (
-                <>
-                  {activeStep === 0 && (
-                    <Box>
-                      <Typography sx={{ color: "#64748B", mb: 2.5, fontSize: "0.9rem" }}>
-                        Remplissez le formulaire pour vous inscrire.
-                      </Typography>
+                        {["nom", "prenom"].map((field) => (
+                          <TextField
+                            key={field}
+                            fullWidth
+                            size="small"
+                            label={field === "nom" ? "Nom *" : "Prénom *"}
+                            name={field}
+                            value={formData[field]}
+                            onChange={handleChange}
+                            error={!!formErrors[field]}
+                            helperText={formErrors[field]}
+                            sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
+                            slotProps={{
+                              input: {
+                                startAdornment: (
+                                  <InputAdornment position="start">
+                                    <Person sx={{ color: "#94A3B8", fontSize: 18 }} />
+                                  </InputAdornment>
+                                ),
+                              },
+                            }}
+                          />
+                        ))}
 
-                      {["nom", "prenom"].map((field) => (
                         <TextField
-                          key={field}
                           fullWidth
                           size="small"
-                          label={field === "nom" ? "Nom *" : "Prénom *"}
-                          name={field}
-                          value={formData[field]}
+                          label="Email *"
+                          name="email"
+                          type="email"
+                          value={formData.email}
                           onChange={handleChange}
-                          error={!!formErrors[field]}
-                          helperText={formErrors[field]}
+                          error={!!formErrors.email}
+                          helperText={formErrors.email}
                           sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
                           slotProps={{
                             input: {
                               startAdornment: (
                                 <InputAdornment position="start">
-                                  <Person sx={{ color: "#94A3B8", fontSize: 18 }} />
+                                  <Email sx={{ color: "#94A3B8", fontSize: 18 }} />
                                 </InputAdornment>
                               ),
                             },
                           }}
                         />
-                      ))}
 
-                      <TextField
-                        fullWidth
-                        size="small"
-                        label="Email *"
-                        name="email"
-                        type="email"
-                        value={formData.email}
-                        onChange={handleChange}
-                        error={!!formErrors.email}
-                        helperText={formErrors.email}
-                        sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Email sx={{ color: "#94A3B8", fontSize: 18 }} />
-                              </InputAdornment>
-                            ),
-                          },
-                        }}
-                      />
+                        <TextField
+                          fullWidth
+                          size="small"
+                          label="Téléphone *"
+                          name="telephone"
+                          value={formData.telephone}
+                          onChange={handleChange}
+                          error={!!formErrors.telephone}
+                          helperText={formErrors.telephone}
+                          sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
+                          slotProps={{
+                            input: {
+                              startAdornment: (
+                                <InputAdornment position="start">
+                                  <Phone sx={{ color: "#94A3B8", fontSize: 18 }} />
+                                </InputAdornment>
+                              ),
+                            },
+                          }}
+                        />
 
-                      <TextField
-                        fullWidth
-                        size="small"
-                        label="Téléphone *"
-                        name="telephone"
-                        value={formData.telephone}
-                        onChange={handleChange}
-                        error={!!formErrors.telephone}
-                        helperText={formErrors.telephone}
-                        sx={{ mb: 2, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
-                        slotProps={{
-                          input: {
-                            startAdornment: (
-                              <InputAdornment position="start">
-                                <Phone sx={{ color: "#94A3B8", fontSize: 18 }} />
-                              </InputAdornment>
-                            ),
-                          },
-                        }}
-                      />
+                        <TextField
+                          fullWidth
+                          size="small"
+                          label="Message (optionnel)"
+                          name="notes"
+                          multiline
+                          rows={2}
+                          value={formData.notes}
+                          onChange={handleChange}
+                          sx={{ mb: 3, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
+                        />
 
-                      <TextField
-                        fullWidth
-                        size="small"
-                        label="Message (optionnel)"
-                        name="notes"
-                        multiline
-                        rows={2}
-                        value={formData.notes}
-                        onChange={handleChange}
-                        sx={{ mb: 3, "& .MuiOutlinedInput-root": { borderRadius: 2, bgcolor: "#F8FAFC" } }}
-                      />
+                        <Button
+                          variant="contained"
+                          fullWidth
+                          onClick={handleInscription}
+                          disabled={loadingInscription}
+                          sx={{
+                            bgcolor: "#0F172A",
+                            borderRadius: 2,
+                            py: 1.5,
+                            fontWeight: 600,
+                            textTransform: "none",
+                            fontSize: "0.95rem",
+                            "&:hover": { bgcolor: "#1E293B" },
+                            "&.Mui-disabled": { bgcolor: "#E2E8F0", color: "#94A3B8" },
+                          }}
+                          startIcon={loadingInscription ? <CircularProgress size={18} sx={{ color: "#fff" }} /> : <Person />}
+                        >
+                          {loadingInscription ? "Inscription..." : "S'inscrire"}
+                        </Button>
+                      </Box>
+                    )}
 
-                      <Button
-                        variant="contained"
-                        fullWidth
-                        onClick={handleInscription}
-                        disabled={loadingInscription}
-                        sx={{
-                          bgcolor: "#0F172A",
-                          borderRadius: 2,
-                          py: 1.5,
-                          fontWeight: 600,
-                          textTransform: "none",
-                          fontSize: "0.95rem",
-                          "&:hover": { bgcolor: "#1E293B" },
-                          "&.Mui-disabled": { bgcolor: "#E2E8F0", color: "#94A3B8" },
-                        }}
-                        startIcon={loadingInscription ? <CircularProgress size={18} sx={{ color: "#fff" }} /> : <Person />}
-                      >
-                        {loadingInscription ? "Inscription..." : "S'inscrire"}
-                      </Button>
-                    </Box>
-                  )}
+                    {/* ÉTAPE 1 : choix du moyen + paiement CinetPay */}
+                    {activeStep === 1 && (
+                      <Box>
+                        <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2 }}>
+                          Choisissez votre moyen de paiement, puis cliquez sur Payer.
+                        </Alert>
 
-                  {activeStep === 1 && (
-                    <Box>
-                      <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2 }}>
-                        Choisissez votre moyen de paiement.
-                      </Alert>
-
-                      <Box sx={{ display: "flex", flexDirection: "column", gap: 1.2, mb: 3 }}>
-                        {moyensPaiement.length > 0 ? (
-                          moyensPaiement.map((m) => {
-                            const isSelected = moyenPaiementSelected === m.id.toString();
-                            return (
-                              <Box
-                                key={m.id}
-                                onClick={() => setMoyenPaiementSelected(m.id.toString())}
-                                sx={{
-                                  display: "flex",
-                                  alignItems: "center",
-                                  gap: 1.5,
-                                  p: 1.6,
-                                  borderRadius: 2,
-                                  border: isSelected ? "2px solid #0F172A" : "1px solid #E2E8F0",
-                                  bgcolor: isSelected ? "#F1F5F9" : "#F8FAFC",
-                                  cursor: "pointer",
-                                  transition: "all 0.2s",
-                                  "&:hover": { borderColor: "#94A3B8" },
-                                }}
-                              >
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 1.2, mb: 3 }}>
+                          {moyensPaiement.length > 0 ? (
+                            moyensPaiement.map((m) => {
+                              const isSelected = moyenPaiementSelected === m.id.toString();
+                              return (
                                 <Box
+                                  key={m.id}
+                                  onClick={() => setMoyenPaiementSelected(m.id.toString())}
                                   sx={{
-                                    width: 40,
-                                    height: 40,
-                                    borderRadius: 2,
-                                    bgcolor: isSelected ? "#0F172A" : "#E2E8F0",
                                     display: "flex",
                                     alignItems: "center",
-                                    justifyContent: "center",
-                                    color: isSelected ? "#fff" : "#64748B",
+                                    gap: 1.5,
+                                    p: 1.6,
+                                    borderRadius: 2,
+                                    border: isSelected ? "2px solid #0F172A" : "1px solid #E2E8F0",
+                                    bgcolor: isSelected ? "#F1F5F9" : "#F8FAFC",
+                                    cursor: "pointer",
+                                    transition: "all 0.2s",
+                                    "&:hover": { borderColor: "#94A3B8" },
                                   }}
                                 >
-                                  {PAIEMENT_ICONS[m.type] || <Payment />}
+                                  <Box
+                                    sx={{
+                                      width: 40,
+                                      height: 40,
+                                      borderRadius: 2,
+                                      bgcolor: isSelected ? "#0F172A" : "#E2E8F0",
+                                      display: "flex",
+                                      alignItems: "center",
+                                      justifyContent: "center",
+                                      color: isSelected ? "#fff" : "#64748B",
+                                    }}
+                                  >
+                                    {PAIEMENT_ICONS[m.type] || <Payment />}
+                                  </Box>
+                                  <Box sx={{ flex: 1 }}>
+                                    <Typography sx={{ fontWeight: 600, fontSize: "0.9rem", color: "#0F172A" }}>
+                                      {m.nom}
+                                    </Typography>
+                                    <Typography sx={{ color: "#94A3B8", fontSize: "0.75rem" }}>
+                                      {m.type}
+                                    </Typography>
+                                  </Box>
+                                  {isSelected && <CheckCircle sx={{ color: "#0F172A", fontSize: 20 }} />}
                                 </Box>
-                                <Box sx={{ flex: 1 }}>
-                                  <Typography sx={{ fontWeight: 600, fontSize: "0.9rem", color: "#0F172A" }}>
-                                    {m.nom}
-                                  </Typography>
-                                  <Typography sx={{ color: "#94A3B8", fontSize: "0.75rem" }}>
-                                    {m.type}
-                                  </Typography>
-                                </Box>
-                                {isSelected && <CheckCircle sx={{ color: "#0F172A", fontSize: 20 }} />}
-                              </Box>
-                            );
-                          })
-                        ) : (
-                          <Alert severity="warning" sx={{ borderRadius: 2 }}>
-                            Aucun moyen de paiement disponible.
-                            <Typography component="span" sx={{ fontSize: "0.8rem", mt: 0.5, display: "block" }}>
-                              Contactez l'administrateur au <strong>+225 XX XX XX XX XX</strong> pour finaliser votre inscription.
-                            </Typography>
-                          </Alert>
-                        )}
-                      </Box>
-
-                      {moyenPaiementSelected && (
-                        <Box sx={{ mt: 1, mb: 2 }}>
-                          {isCarteBancaire() ? (
-                            <PaiementCarte
-                              montant={formation.prix}
-                              inscriptionId={inscriptionId}
-                              onPaiementConfirme={handlePaiementConfirme}
-                            />
+                              );
+                            })
                           ) : (
-                            <QRCodePaiement
-                              montant={formation.prix}
-                              moyenPaiementId={parseInt(moyenPaiementSelected)}
-                              inscriptionId={inscriptionId}
-                              onPaiementConfirme={handlePaiementConfirme}
-                            />
+                            <Alert severity="warning" sx={{ borderRadius: 2 }}>
+                              Aucun moyen de paiement disponible.
+                              <Typography component="span" sx={{ fontSize: "0.8rem", mt: 0.5, display: "block" }}>
+                                Contactez l'administrateur pour finaliser votre inscription.
+                              </Typography>
+                            </Alert>
                           )}
                         </Box>
-                      )}
 
-                      <Paper elevation={0} sx={{ p: 2, bgcolor: "#F1F5F9", borderRadius: 2, border: "1px solid #E2E8F0", mt: 2 }}>
-                        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                          <Typography sx={{ color: "#64748B", fontSize: "0.9rem" }}>Montant</Typography>
-                          <Typography sx={{ fontWeight: 700, color: "#0F172A", fontSize: "1.15rem" }}>
-                            {formation.prix_formate || formatPrix(formation.prix)}
-                          </Typography>
-                        </Box>
-                      </Paper>
-                    </Box>
-                  )}
-                </>
-              ) : (
-                <Box>
-                  <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2, bgcolor: "#EFF6FF", border: "1px solid #BFDBFE" }}>
-                    Votre inscription est enregistrée. Un administrateur va valider votre paiement et vous recevrez votre code d'accès par email.
-                  </Alert>
+                        <Paper elevation={0} sx={{ p: 2, bgcolor: "#F1F5F9", borderRadius: 2, border: "1px solid #E2E8F0", mb: 2 }}>
+                          <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <Typography sx={{ color: "#64748B", fontSize: "0.9rem" }}>Montant</Typography>
+                            <Typography sx={{ fontWeight: 700, color: "#0F172A", fontSize: "1.15rem" }}>
+                              {formation.prix_formate || formatPrix(formation.prix)}
+                            </Typography>
+                          </Box>
+                        </Paper>
 
-                  <Paper elevation={0} sx={{ p: 3, textAlign: "center", borderRadius: 2.5, border: "1px solid #E2E8F0", bgcolor: "#F8FAFC" }}>
-                    <Typography sx={{ color: "#94A3B8", fontSize: "0.8rem", mb: 1 }}>Statut</Typography>
-                    <Chip
-                      label="En attente de validation"
-                      sx={{ bgcolor: "rgba(217, 119, 6, 0.12)", color: "#D97706", fontWeight: 700, fontSize: "0.85rem", height: 32, px: 2 }}
-                    />
-                    <Typography sx={{ color: "#94A3B8", fontSize: "0.75rem", mt: 2 }}>
-                      Vous serez notifié dès que le paiement est validé.
+                        <Button
+                          fullWidth
+                          variant="contained"
+                          onClick={handlePayer}
+                          disabled={!moyenPaiementSelected || processingPaiement}
+                          sx={{
+                            bgcolor: "#0F172A",
+                            borderRadius: 2,
+                            py: 1.5,
+                            fontWeight: 600,
+                            textTransform: "none",
+                            fontSize: "0.95rem",
+                            "&:hover": { bgcolor: "#1E293B" },
+                            "&.Mui-disabled": { bgcolor: "#E2E8F0", color: "#94A3B8" },
+                          }}
+                          startIcon={
+                            processingPaiement ? (
+                              <CircularProgress size={18} sx={{ color: "#fff" }} />
+                            ) : (
+                              <Payment />
+                            )
+                          }
+                        >
+                          {processingPaiement
+                            ? "Redirection vers le paiement..."
+                            : `Payer ${formation.prix_formate || formatPrix(formation.prix)}`}
+                        </Button>
+                      </Box>
+                    )}
+                  </>
+                ) : (
+                  <Box>
+                    <Alert severity="info" sx={{ mb: 2.5, borderRadius: 2, bgcolor: "#EFF6FF", border: "1px solid #BFDBFE" }}>
+                      Votre inscription est enregistrée. Un administrateur va valider votre paiement et vous recevrez votre code d'accès par email.
+                    </Alert>
+
+                    <Paper elevation={0} sx={{ p: 3, textAlign: "center", borderRadius: 2.5, border: "1px solid #E2E8F0", bgcolor: "#F8FAFC" }}>
+                      <Typography sx={{ color: "#94A3B8", fontSize: "0.8rem", mb: 1 }}>Statut</Typography>
+                      <Chip
+                        label="En attente de validation"
+                        sx={{ bgcolor: "rgba(217, 119, 6, 0.12)", color: "#D97706", fontWeight: 700, fontSize: "0.85rem", height: 32, px: 2 }}
+                      />
+                      <Typography sx={{ color: "#94A3B8", fontSize: "0.75rem", mt: 2 }}>
+                        Vous serez notifié dès que le paiement est validé.
+                      </Typography>
+                    </Paper>
+
+                    <Button
+                      variant="contained"
+                      fullWidth
+                      disabled
+                      sx={{
+                        mt: 2.5,
+                        bgcolor: "#E2E8F0",
+                        color: "#94A3B8",
+                        borderRadius: 2,
+                        py: 1.5,
+                        fontWeight: 600,
+                        textTransform: "none",
+                        fontSize: "0.95rem",
+                      }}
+                      startIcon={<Lock />}
+                    >
+                      En attente de validation
+                    </Button>
+
+                    <Typography sx={{ display: "block", textAlign: "center", mt: 1.5, color: "#94A3B8", fontSize: "0.75rem" }}>
+                      <Lock sx={{ fontSize: 14, verticalAlign: "middle", mr: 0.5 }} />
+                      Accès activé après validation par l'administrateur
                     </Typography>
-                  </Paper>
-
-                  <Button
-                    variant="contained"
-                    fullWidth
-                    disabled
-                    sx={{
-                      mt: 2.5,
-                      bgcolor: "#E2E8F0",
-                      color: "#94A3B8",
-                      borderRadius: 2,
-                      py: 1.5,
-                      fontWeight: 600,
-                      textTransform: "none",
-                      fontSize: "0.95rem",
-                    }}
-                    startIcon={<Lock />}
-                  >
-                    En attente de validation
-                  </Button>
-
-                  <Typography sx={{ display: "block", textAlign: "center", mt: 1.5, color: "#94A3B8", fontSize: "0.75rem" }}>
-                    <Lock sx={{ fontSize: 14, verticalAlign: "middle", mr: 0.5 }} />
-                    Accès activé après validation par l'administrateur
-                  </Typography>
-                </Box>
-              )}
-            </Paper>
+                  </Box>
+                )}
+              </Paper>
+            </Grid>
           </Grid>
-        </Grid>
-      </Container>
+        </Container>
 
-      {/* ─── DIALOG CONFIRMATION ──────────────────────────── */}
-      <Dialog open={confirmDialogOpen} onClose={() => setConfirmDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 600, color: "#0F172A" }}>Confirmation de paiement</DialogTitle>
-        <DialogContent>
-          <Typography sx={{ color: "#475569" }}>
-            Vous allez payer <strong style={{ color: "#0F172A" }}>{formation.prix_formate || formatPrix(formation.prix)}</strong> pour :
-          </Typography>
-          <Paper elevation={0} sx={{ p: 2, mt: 2, bgcolor: "#F8FAFC", borderRadius: 2, border: "1px solid #E2E8F0" }}>
-            <Typography sx={{ fontWeight: 600, color: "#0F172A" }}>« {formation.titre} »</Typography>
-          </Paper>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setConfirmDialogOpen(false)} sx={{ color: "#64748B", textTransform: "none" }}>
-            Annuler
-          </Button>
-          <Button
-            onClick={handleConfirmerPaiement}
-            variant="contained"
-            disabled={processingPaiement}
-            sx={{ bgcolor: "#0F172A", textTransform: "none", borderRadius: 2, px: 3, "&:hover": { bgcolor: "#1E293B" } }}
-          >
-            {processingPaiement ? "Traitement..." : "Confirmer"}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      {/* ─── SNACKBAR ─────────────────────────────────────── */}
-      <Snackbar open={snackbarOpen} autoHideDuration={5000} onClose={() => setSnackbarOpen(false)}>
-        <Alert severity={snackbarSeverity} sx={{ borderRadius: 2 }} onClose={() => setSnackbarOpen(false)}>
-          {snackbarMessage}
-        </Alert>
-      </Snackbar>
-    </Box>
+        {/* ─── SNACKBAR ─────────────────────────────────────── */}
+        <Snackbar open={snackbarOpen} autoHideDuration={5000} onClose={() => setSnackbarOpen(false)}>
+          <Alert severity={snackbarSeverity} sx={{ borderRadius: 2 }} onClose={() => setSnackbarOpen(false)}>
+            {snackbarMessage}
+          </Alert>
+        </Snackbar>
+      </Box>
+    </>
   );
 };
 

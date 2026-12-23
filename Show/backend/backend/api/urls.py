@@ -128,6 +128,14 @@ router.register(
     basename="inscriptions-formation",
 )
 
+# ✅ AJOUT DE LA ROUTE PUBLIQUE POUR LES COMMANDES CLIENT
+# Le ViewSet filtre automatiquement via X-Client-Token (client) ou admin (staff).
+router.register(
+    r"commandes",
+    CommandeViewSet,
+    basename="commandes",
+)
+
 
 # ============================================================================
 # ROUTES ADMINISTRATEUR

@@ -11,6 +11,7 @@ import Footer from './components/Layout/Footer';
 
 // Pages
 import Home from './pages/Home';
+import PaiementRetour from './pages/PaiementRetour';
 import Formations from './pages/Formations';
 import Forfaits from './pages/Forfaits';
 import Evenements from './pages/Evenements';
@@ -55,6 +56,8 @@ function App() {
                 {/* Forfaits */}
                 <Route path="/forfaits" element={<Forfaits />} />
                 <Route path="/forfaits/:id" element={<Forfaits />} />
+                {/* Paiement */}
+                <Route path="/paiement/retour" element={<PaiementRetour />} />
 
                 {/* Événements */}
                 <Route path="/evenements" element={<Evenements />} />

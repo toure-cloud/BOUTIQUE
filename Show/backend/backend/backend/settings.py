@@ -30,8 +30,16 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Les variables déjà présentes dans l'environnement restent prioritaires.
 load_dotenv(BASE_DIR / ".env", override=False)
-
-
+#gestion des paiement par Cinetpay
+#=================================================================
+CINETPAY_APIKEY = os.getenv("CINETPAY_APIKEY", "")
+CINETPAY_SITE_ID = os.getenv("CINETPAY_SITE_ID", "")
+CINETPAY_SECRET_KEY = os.getenv("CINETPAY_SECRET_KEY", "")
+CINETPAY_CURRENCY = "XOF"
+CINETPAY_CHANNELS = os.getenv("CINETPAY_CHANNELS", "ALL")
+CINETPAY_BASE_URL = "https://api-checkout.cinetpay.com/v2"
+SITE_URL = os.getenv("SITE_URL", "https://www.madametibetia.com")
+#==================================================================
 def env_bool(name, default=False):
     value = os.environ.get(name)
 
@@ -101,7 +109,7 @@ ALLOWED_HOSTS = env_list(
     (
         "localhost,127.0.0.1,[::1],"
         "3q1jxg38-3000.uks1.devtunnels.ms,"
-        "3q1jxg38-5174.uks1.devtunnels.ms,"
+        "3q1jxg38-3001.uks1.devtunnels.ms,"
         ".devtunnels.ms"  # ← accepte tous les sous-domaines DevTunnels
     ) if DEBUG else "",
 )
@@ -133,6 +141,8 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
     "api",
+    "paiement",
+
 ]
 
 
@@ -265,24 +275,19 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # 11. CORS ET CSRF
 # =============================================================================
 
-# =============================================================================
-# 11. CORS ET CSRF
-# =============================================================================
-
 LOCAL_FRONTEND_ORIGINS = (
     "http://localhost:3000,"
     "http://127.0.0.1:3000,"
-    "http://localhost:5173,"
-    "http://127.0.0.1:5173,"
-    "http://localhost:5174,"
-    "http://127.0.0.1:5174"
+    "http://localhost:3001,"
+    "http://127.0.0.1:3001,"
+
 )
 
 # URLs publiques exposées par DevTunnels (Codespaces).
 # ⚠️ Ces URLs changent à chaque redémarrage du Codespace.
 DEVTUNNEL_ORIGINS = (
     "https://3q1jxg38-3000.uks1.devtunnels.ms,"
-    "https://3q1jxg38-5174.uks1.devtunnels.ms"
+    "https://3q1jxg38-3001.uks1.devtunnels.ms"
 )
 
 CORS_ALLOW_ALL_ORIGINS = False
